@@ -1,0 +1,8 @@
+pandas
+numpy
+openpyxl
+plotly
+scikit-learn
+reportlab
+google-genai
+ipywidgets
