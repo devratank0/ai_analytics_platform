@@ -406,7 +406,7 @@ with tab4:
                 "Structure as: Direct Answer, Data Evidence, Business Interpretation, Recommendations."
             )
             with st.spinner("Analyzing with Gemini..."):
-                resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
                 st.markdown(resp.text)
 
     st.divider()
