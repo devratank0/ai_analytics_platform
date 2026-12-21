@@ -293,4 +293,134 @@ active_df = st.session_state["active_df"]
 
 profile_df = data_profiling(active_df)
 qa_report = data_quality_engine(active_df)
-quality_score, approval =
+quality_score, approval = calculate_quality_score(qa_report)
+outliers_df = detect_outliers(active_df)
+biz = build_business_analytics(active_df)
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "1. Profile & QA",
+    "2. Review & Clean",
+    "3. Business Dashboard",
+    "4. AI Analyst & Export",
+])
+
+with tab1:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Rows", f"{len(active_df):,}")
+    c2.metric("Columns", f"{active_df.shape[1]:,}")
+    c3.metric("Quality Score", f"{quality_score}%")
+    c4.metric("QA Status", approval)
+    st.subheader("Column Profile")
+    st.dataframe(profile_df, use_container_width=True)
+    st.subheader("Data Quality Checks")
+    st.dataframe(qa_report, use_container_width=True)
+    if not outliers_df.empty:
+        st.subheader("Outlier Detection (IQR)")
+        st.dataframe(outliers_df, use_container_width=True)
+
+with tab2:
+    st.subheader("Data Cleaning Approval Centre")
+    dup_count = int(raw_df.duplicated().sum())
+    rm_dups = st.checkbox(f"Remove {dup_count} exact duplicate rows", value=True)
+    std_case = st.checkbox("Standardize text casing (Title Case) for categorical columns", value=True)
+    fill_missing = st.checkbox("Fill missing values (median for numeric, mode for text)", value=True)
+
+    if st.button("Apply Approved Cleaning", type="primary"):
+        df_clean, logs = clean_dataset(raw_df, remove_exact_duplicates=rm_dups, standardize_casing=std_case)
+        if fill_missing:
+            for col in df_clean.columns:
+                if df_clean[col].isna().sum() == 0:
+                    continue
+                if pd.api.types.is_numeric_dtype(df_clean[col]):
+                    val = df_clean[col].median()
+                    if pd.notna(val):
+                        df_clean[col] = df_clean[col].fillna(val)
+                        logs.append(f"Filled missing values in '{col}' with median")
+                else:
+                    modes = df_clean[col].mode(dropna=True)
+                    if not modes.empty:
+                        df_clean[col] = df_clean[col].fillna(modes.iloc[0])
+                        logs.append(f"Filled missing values in '{col}' with mode")
+        st.session_state["active_df"] = df_clean
+        st.success("Cleaning applied! Refreshing all tabs.")
+        for item in logs:
+            st.write(f"- {item}")
+        st.rerun()
+
+    st.subheader("Active Dataset Preview")
+    st.dataframe(active_df.head(20), use_container_width=True)
+
+with tab3:
+    st.subheader("Business Performance Dashboard")
+    kpis = biz["business_kpis"]
+    cols = st.columns(len(kpis))
+    for i, (_, row) in enumerate(kpis.iterrows()):
+        val = row["Value"]
+        if pd.isna(val):
+            fmt = "N/A"
+        elif "Revenue" in row["Metric"] or "Profit" in row["Metric"]:
+            fmt = f"₹{val:,.2f}"
+        else:
+            fmt = f"{val:,.2f}"
+        cols[i].metric(row["Metric"], fmt)
+
+    c_left, c_right = st.columns(2)
+    if not biz["category_performance"].empty:
+        cat_tbl = biz["category_performance"]
+        c_left.plotly_chart(px.bar(cat_tbl, x=cat_tbl.columns[0], y="Revenue", title="Revenue by Category"), use_container_width=True)
+    if not biz["region_performance"].empty:
+        reg_tbl = biz["region_performance"]
+        c_right.plotly_chart(px.bar(reg_tbl, x=reg_tbl.columns[0], y="Revenue", title="Revenue by Region"), use_container_width=True)
+
+    if not biz["monthly_performance"].empty:
+        st.plotly_chart(px.line(biz["monthly_performance"], x="Month", y="Revenue", markers=True, title="Monthly Revenue Trend"), use_container_width=True)
+
+    if not biz["product_performance"].empty:
+        st.subheader("Top 10 Products by Revenue")
+        st.dataframe(biz["product_performance"].head(10), use_container_width=True)
+
+with tab4:
+    st.subheader("Ask Gemini AI Business Analyst")
+    question = st.text_area("Ask a question about your data:", placeholder="Which category and region generate the highest revenue?")
+    if st.button("Ask AI Analyst"):
+        api_key = st.secrets.get("GEMINI_API_KEY") if "GEMINI_API_KEY" in st.secrets else os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            st.warning("Add GEMINI_API_KEY in Streamlit Secrets (Settings → Secrets) to enable AI analysis.")
+        elif not question.strip():
+            st.warning("Please enter a question first.")
+        else:
+            from google import genai
+            client = genai.Client(api_key=api_key)
+            context = {
+                "business_kpis": biz["business_kpis"].to_dict(orient="records"),
+                "category_performance": biz["category_performance"].to_dict(orient="records"),
+                "region_performance": biz["region_performance"].to_dict(orient="records"),
+                "monthly_performance": biz["monthly_performance"].to_dict(orient="records"),
+                "qa_report": qa_report.to_dict(orient="records"),
+            }
+            prompt = (
+                "You are an experienced Retail Business Analyst. "
+                f"Analyze these verified analytics results:\n{json.dumps(context, default=str)}\n\n"
+                f"USER QUESTION: {question}\n\n"
+                "Answer using ONLY exact numbers from the supplied data. "
+                "Structure as: Direct Answer, Data Evidence, Business Interpretation, Recommendations."
+            )
+            with st.spinner("Analyzing with Gemini..."):
+                resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+                st.markdown(resp.text)
+
+    st.divider()
+    st.subheader("Export Reports")
+    d1, d2 = st.columns(2)
+    d1.download_button(
+        "📥 Download Excel Report (.xlsx)",
+        data=make_excel_bytes(raw_df, active_df, profile_df, qa_report, biz),
+        file_name="AI_Data_Analytics_Final_Report.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    d2.download_button(
+        "📄 Download PDF Summary (.pdf)",
+        data=make_pdf_bytes(quality_score, approval, biz),
+        file_name="AI_Data_Analytics_Summary.pdf",
+        mime="application/pdf",
+    )
