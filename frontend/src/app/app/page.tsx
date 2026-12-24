@@ -348,7 +348,6 @@ export default function WorkspacePage() {
 
         {/* Center Workspace */}
         <main className="min-w-0 p-4 sm:p-6">
-          {/* Page Header */}
           {file && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -408,7 +407,6 @@ export default function WorkspacePage() {
 
           {file && !loading && profile && cleanResult && business && (
             <div className="space-y-5">
-              {/* Overview & Business KPIs */}
               {(section === "overview" || section === "business") && (
                 <>
                   <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -519,7 +517,6 @@ export default function WorkspacePage() {
                 </>
               )}
 
-              {/* Data Quality */}
               {section === "quality" && (
                 <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,29,53,0.04)]">
                   <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
@@ -559,7 +556,6 @@ export default function WorkspacePage() {
                 </div>
               )}
 
-              {/* Cleaning Approval */}
               {section === "cleaning" && (
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,29,53,0.04)]">
                   <h2 className="text-sm font-semibold text-[#101D35]">
@@ -600,7 +596,6 @@ export default function WorkspacePage() {
                 </div>
               )}
 
-              {/* AI Analyst */}
               {section === "ai" && (
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,29,53,0.04)]">
                   <h2 className="text-sm font-semibold text-[#101D35]">
@@ -653,7 +648,6 @@ export default function WorkspacePage() {
                 </div>
               )}
 
-              {/* Exports */}
               {section === "exports" && (
                 <div className="space-y-4">
                   {exportSuccess && (
