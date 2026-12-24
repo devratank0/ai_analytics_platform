@@ -36,14 +36,21 @@ app.add_middleware(
 )
 
 
-
 def _read_upload(filename: str, content: bytes) -> pd.DataFrame:
     lower = (filename or "").lower()
     if lower.endswith(".csv"):
         return pd.read_csv(io.BytesIO(content))
     if lower.endswith((".xlsx", ".xls")):
         return pd.read_excel(io.BytesIO(content))
-    raise HTTPException(status_code=400, detail="Unsupported file type. Upload CSV or Excel.")
+    raise HTTPException(
+        status_code=400, detail="Unsupported file type. Upload CSV or Excel."
+    )
+
+
+def _records(df: pd.DataFrame) -> list:
+    if df is None or df.empty:
+        return []
+    return df.astype(object).where(pd.notna(df), None).to_dict(orient="records")
 
 
 @app.get("/health")
@@ -60,9 +67,9 @@ async def profile_dataset(file: UploadFile = File(...)):
     return {
         "rows": int(len(df)),
         "columns": int(len(df.columns)),
-        "profile": profile.to_dict(orient="records"),
+        "profile": _records(profile),
         "pii_columns": pii,
-        "outliers": outliers.to_dict(orient="records") if not outliers.empty else [],
+        "outliers": _records(outliers),
     }
 
 
@@ -75,7 +82,9 @@ async def clean_uploaded_dataset(
     df = _read_upload(file.filename, await file.read())
     cleaned, log = clean_dataset(df)
     if fill_missing:
-        cleaned, fill_log = handle_missing_values(cleaned, numeric_strategy="median", text_fill_value="Unknown")
+        cleaned, fill_log = handle_missing_values(
+            cleaned, numeric_strategy="median", text_fill_value="Unknown"
+        )
         log.extend(fill_log)
     qa = data_quality_engine(cleaned, primary_key=primary_key)
     score, status = calculate_quality_score(qa)
@@ -85,7 +94,7 @@ async def clean_uploaded_dataset(
         "cleaning_log": log,
         "quality_score": score,
         "qa_status": status,
-        "qa_report": qa.to_dict(orient="records"),
+        "qa_report": _records(qa),
     }
 
 
@@ -96,10 +105,10 @@ async def business_kpis(file: UploadFile = File(...)):
     biz = build_business_analytics(cleaned)
     return {
         "detected_columns": biz["detected_columns"],
-        "business_kpis": biz["business_kpis"].to_dict(orient="records"),
-        "category_performance": biz["category_performance"].to_dict(orient="records"),
-        "region_performance": biz["region_performance"].to_dict(orient="records"),
-        "monthly_performance": biz["monthly_performance"].to_dict(orient="records"),
+        "business_kpis": _records(biz["business_kpis"]),
+        "category_performance": _records(biz["category_performance"]),
+        "region_performance": _records(biz["region_performance"]),
+        "monthly_performance": _records(biz["monthly_performance"]),
     }
 
 
@@ -112,7 +121,10 @@ async def build_prompt_preview(
     cleaned, _ = clean_dataset(df)
     pii: List[str] = detect_pii_columns(cleaned)
     biz = build_business_analytics(cleaned)
-    ctx = prepare_analytics_context({"business_kpis": biz["business_kpis"], "sample": cleaned}, pii_columns=pii)
+    ctx = prepare_analytics_context(
+        {"business_kpis": biz["business_kpis"], "sample": cleaned},
+        pii_columns=pii,
+    )
     return {"pii_redacted": pii, "prompt_preview": build_analyst_prompt(question, ctx)}
 
 
@@ -121,11 +133,15 @@ async def export_excel(file: UploadFile = File(...)):
     df = _read_upload(file.filename, await file.read())
     cleaned, _ = clean_dataset(df)
     biz = build_business_analytics(cleaned)
-    data = export_excel_bytes({"Cleaned_Data": cleaned, "KPIs": biz["business_kpis"]})
+    data = export_excel_bytes(
+        {"Cleaned_Data": cleaned, "KPIs": biz["business_kpis"]}
+    )
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="AI_Analytics_Report.xlsx"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="AI_Analytics_Report.xlsx"'
+        },
     )
 
 
@@ -136,9 +152,13 @@ async def export_pdf(file: UploadFile = File(...)):
     qa = data_quality_engine(cleaned)
     score, status = calculate_quality_score(qa)
     biz = build_business_analytics(cleaned)
-    data = export_pdf_bytes("AI Data Analytics Summary", score, status, biz["business_kpis"])
+    data = export_pdf_bytes(
+        "AI Data Analytics Summary", score, status, biz["business_kpis"]
+    )
     return Response(
         content=data,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="AI_Analytics_Summary.pdf"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="AI_Analytics_Summary.pdf"'
+        },
     )
