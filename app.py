@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 
 import numpy as np
 import pandas as pd
@@ -127,7 +128,7 @@ st.markdown(
         border-radius: 12px;
     }
     div[data-testid="stMetricValue"] {
-        font-size: 1.4rem !important;
+        font-size: 1.15rem !important;
         white-space: normal !important;
         overflow-wrap: break-word !important;
     }
@@ -166,7 +167,39 @@ MAX_AI_QUERIES_PER_SESSION = 10
 # Sample Data & Cached Loaders
 # ---------------------------------------------------------------------------
 @st.cache_data
-def load_sample_data() -> pd.DataFrame:
+def load_sample_data(mode: str = "Business") -> pd.DataFrame:
+    if mode == "Explore":
+        rows = [
+            ("Rohit", "Cricket", 45, 2, "Win"),
+            ("Aarav", "Cricket", 62, 1, "Win"),
+            ("Diya", "Cricket", 18, 3, "Loss"),
+            ("Kabir", "Cricket", 34, 0, "Win"),
+            ("Ananya", "Cricket", 51, 2, "Win"),
+            ("Vihaan", "Cricket", 12, 1, "Loss"),
+            ("Meera", "Cricket", 40, 0, "Win"),
+            ("Rohan", "Cricket", 29, 2, "Loss"),
+            ("Sana", "Cricket", 55, 1, "Win"),
+            ("Arjun", "Cricket", 22, 0, "Loss"),
+        ]
+        return pd.DataFrame(rows, columns=["Player", "Sport", "Runs", "Wickets", "Result"])
+
+    if mode == "Analyze":
+        rows = [
+            ("S101", "Math", 78, 85, 6.5, "Section A"),
+            ("S102", "Math", 92, 95, 8.0, "Section A"),
+            ("S103", "Science", 65, 72, 4.5, "Section B"),
+            ("S104", "Science", None, 80, 5.0, "Section B"),
+            ("S105", "English", 88, 90, 7.0, "Section A"),
+            ("S106", "English", 54, 60, 3.0, "Section B"),
+            ("S107", "Math", 99, 98, 9.0, "Section A"),
+            ("S108", "Science", 71, 78, 5.5, "section b"),
+            ("S109", "English", 82, 88, 6.0, "Section A"),
+            ("S110", "Math", 41, 55, 2.0, "Section B"),
+            ("S110", "Math", 41, 55, 2.0, "Section B"),
+        ]
+        return pd.DataFrame(rows, columns=["Record_ID", "Subject", "Score", "Attendance_Pct", "Study_Hours", "Group"])
+
+    # Default: Business (Retail Sales)
     rows = [
         ("ORD10001", "2025-01-12", "CUST1001", "Central", "Clothing", "Jacket", 5, 3299, 0.00, 1750, "Credit Card"),
         ("ORD10002", "2025-01-25", "CUST1002", "east", "Clothing", "Jacket", 4, 3299, 0.20, 1750, "Net Banking"),
@@ -207,8 +240,24 @@ def load_uploaded_file(file_bytes: bytes, file_name: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Core Analytics Engine
+# Core Analytics, Profiling & PII Guard Engine
 # ---------------------------------------------------------------------------
+def detect_pii_columns(df: pd.DataFrame) -> list:
+    pii_keywords = ["email", "phone", "mobile", "contact", "address", "aadhaar", "pan", "ssn", "dob", "passport", "roll"]
+    email_re = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    flagged = []
+    for col in df.columns:
+        low = str(col).strip().lower()
+        if any(k in low for k in pii_keywords):
+            flagged.append(str(col))
+            continue
+        if df[col].dtype == object or str(df[col].dtype) == "string":
+            sample = df[col].dropna().astype(str).head(20)
+            if sample.map(lambda v: bool(email_re.match(v.strip()))).any():
+                flagged.append(str(col))
+    return sorted(set(flagged))
+
+
 def data_profiling(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({
         "Column": df.columns.astype(str),
@@ -357,23 +406,38 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
     else:
         df["_Revenue"] = np.nan
 
-    if quantity_col and cost_col and df["_Revenue"].notna().any():
+    has_retail_schema = bool(df["_Revenue"].notna().any())
+
+    if quantity_col and cost_col and has_retail_schema:
         df["_Profit"] = df["_Revenue"] - (
             pd.to_numeric(df[quantity_col], errors="coerce") * pd.to_numeric(df[cost_col], errors="coerce")
         )
     else:
         df["_Profit"] = np.nan
 
-    kpis = pd.DataFrame([
-        ["Total Transactions", len(df)],
-        ["Total Revenue", df["_Revenue"].sum()],
-        ["Average Transaction Revenue", df["_Revenue"].mean()],
-        ["Total Profit", df["_Profit"].sum()],
-        ["Average Order Quantity", pd.to_numeric(df[quantity_col], errors="coerce").mean() if quantity_col else np.nan],
-    ], columns=["Metric", "Value"])
+    if has_retail_schema:
+        kpis = pd.DataFrame([
+            ["Total Transactions", len(df)],
+            ["Total Revenue", df["_Revenue"].sum()],
+            ["Average Transaction Revenue", df["_Revenue"].mean()],
+            ["Total Profit", df["_Profit"].sum()],
+            ["Average Order Quantity", pd.to_numeric(df[quantity_col], errors="coerce").mean() if quantity_col else np.nan],
+        ], columns=["Metric", "Value"])
+    else:
+        num_cols = df.select_dtypes(include=np.number).columns.tolist()
+        num_cols = [c for c in num_cols if not c.startswith("_")]
+        kpi_rows = [
+            ["Total Records", len(df)],
+            ["Total Columns", len([c for c in df.columns if not c.startswith("_")])],
+            ["Numeric Columns", len(num_cols)],
+            ["Missing Cells", int(df.drop(columns=["_Discount", "_Revenue", "_Profit"], errors="ignore").isna().sum().sum())],
+        ]
+        if num_cols:
+            kpi_rows.append([f"Avg {num_cols[0]}", round(df[num_cols[0]].mean(), 2)])
+        kpis = pd.DataFrame(kpi_rows, columns=["Metric", "Value"])
 
     def grouped(group_col):
-        if not group_col:
+        if not group_col or not has_retail_schema:
             return pd.DataFrame()
         return (
             df.groupby(group_col, dropna=False)
@@ -388,7 +452,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
         )
 
     monthly = pd.DataFrame()
-    if date_col:
+    if date_col and has_retail_schema:
         df["_Date"] = pd.to_datetime(df[date_col], errors="coerce")
         monthly = (
             df.dropna(subset=["_Date"])
@@ -400,7 +464,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
         )
 
     margin_leakage = pd.DataFrame()
-    if price_col and cost_col:
+    if price_col and cost_col and has_retail_schema:
         price_num = pd.to_numeric(df[price_col], errors="coerce")
         cost_num = pd.to_numeric(df[cost_col], errors="coerce")
         net_unit_price = price_num * (1 - df["_Discount"])
@@ -428,6 +492,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
         )
 
     return {
+        "has_retail_schema": has_retail_schema,
         "business_kpis": kpis,
         "category_performance": grouped(category_col),
         "product_performance": product_perf,
@@ -437,7 +502,8 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
         "abc_analysis": abc_table,
     }
 
-def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
+
+def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz, cleaning_log=None) -> bytes:
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:
         raw_df.to_excel(writer, sheet_name="Original Data", index=False)
@@ -455,6 +521,8 @@ def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
             biz["abc_analysis"].to_excel(writer, sheet_name="ABC Analysis", index=False)
         if not biz["margin_leakage"].empty:
             biz["margin_leakage"].to_excel(writer, sheet_name="Margin Leakage", index=False)
+        if cleaning_log:
+            pd.DataFrame({"Action": cleaning_log}).to_excel(writer, sheet_name="Cleaning_Log", index=False)
     return buf.getvalue()
 
 
@@ -513,18 +581,27 @@ def style_chart(fig):
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### 📊 Data Analytics Studio")
-    st.caption("Upload a spreadsheet or load the demo dataset to start.")
+    st.caption("Upload a spreadsheet or load a sample workspace to start.")
     st.divider()
+    app_mode = st.radio(
+        "Workspace",
+        ["Explore", "Analyze", "Business"],
+        index=2,
+        horizontal=True,
+    )
+    st.session_state["app_mode"] = app_mode
     uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
-    if st.button("🚀 Try Sample Dataset", use_container_width=True, type="primary"):
-        sample_df = load_sample_data()
-        st.session_state["file_key"] = "sample_retail_dataset"
+    if st.button(f"Load {app_mode} Sample", width="stretch", type="primary"):
+        sample_df = load_sample_data(app_mode)
+        cleaned_sample, init_log = clean_dataset(sample_df)
+        st.session_state["file_key"] = f"sample_{app_mode.lower()}"
         st.session_state["raw_df"] = sample_df
-        st.session_state["active_df"] = clean_dataset(sample_df)[0]
+        st.session_state["active_df"] = cleaned_sample
+        st.session_state["cleaning_log"] = init_log
         st.rerun()
     if st.session_state.get("raw_df") is not None:
-        if st.button("🔄 Reset / Clear Data", use_container_width=True):
-            for k in ["file_key", "raw_df", "active_df"]:
+        if st.button("🔄 Reset / Clear Data", width="stretch"):
+            for k in ["file_key", "raw_df", "active_df", "cleaning_log"]:
                 st.session_state.pop(k, None)
             st.rerun()
     st.divider()
@@ -534,9 +611,11 @@ if uploaded_file is not None:
     file_key = f"{uploaded_file.name}_{uploaded_file.size}"
     if st.session_state.get("file_key") != file_key:
         raw_df = load_uploaded_file(uploaded_file.getvalue(), uploaded_file.name)
+        cleaned_up, init_log = clean_dataset(raw_df)
         st.session_state["file_key"] = file_key
         st.session_state["raw_df"] = raw_df
-        st.session_state["active_df"] = clean_dataset(raw_df)[0]
+        st.session_state["active_df"] = cleaned_up
+        st.session_state["cleaning_log"] = init_log
 
 # ---------------------------------------------------------------------------
 # Landing View (No Dataset Loaded)
@@ -545,11 +624,11 @@ if st.session_state.get("raw_df") is None:
     st.markdown(
         """
         <div class="hero-box">
-            <div class="eyebrow">Automated Business Intelligence</div>
-            <div class="hero-title">Turn Messy Excel Sheets into Board-Ready Reports in 30 Seconds</div>
+            <div class="eyebrow">Automated Data Intelligence</div>
+            <div class="hero-title">Turn Messy Spreadsheets into Verified Reports in 30 Seconds</div>
             <div class="hero-sub">
-                Profile raw spreadsheets, audit data quality, detect margin leakage and ABC product tiers,
-                ask plain-English business questions, and export polished Excel &amp; PDF reports.
+                Switch seamlessly between <b>Explore</b>, <b>Analyze</b>, and <b>Business</b> workflows —
+                profile raw tables, audit quality &amp; PII risks, ask grounded questions, and export Excel &amp; PDF deliverables.
             </div>
         </div>
         """,
@@ -558,22 +637,25 @@ if st.session_state.get("raw_df") is None:
 
     cta1, cta2 = st.columns([1, 2])
     with cta1:
-        if st.button("🚀 Launch Sample Dataset", type="primary", use_container_width=True):
-            sample_df = load_sample_data()
-            st.session_state["file_key"] = "sample_retail_dataset"
+        if st.button(f"Launch {app_mode} Sample", type="primary", width="stretch"):
+            sample_df = load_sample_data(app_mode)
+            cleaned_sample, init_log = clean_dataset(sample_df)
+            st.session_state["file_key"] = f"sample_{app_mode.lower()}"
             st.session_state["raw_df"] = sample_df
-            st.session_state["active_df"] = clean_dataset(sample_df)[0]
+            st.session_state["active_df"] = cleaned_sample
+            st.session_state["cleaning_log"] = init_log
             st.rerun()
+
     with cta2:
         st.info("👈 Or upload your own **CSV / Excel** file from the left sidebar.")
 
     st.write("")
     f1, f2, f3, f4 = st.columns(4)
     cards = [
-        ("01", "Auto-Clean & QA", "Flags missing cells, exact duplicates, and casing errors with an instant quality score."),
-        ("02", "Interactive KPIs", "Tracks revenue, profit, category, region, monthly trends, ABC tiers, and margin risks."),
-        ("03", "AI Business Analyst", "Answers plain-English questions backed strictly by your verified analytics summary tables."),
-        ("04", "Excel & PDF Exports", "Generates multi-sheet Excel workbooks and executive PDF summaries in one click."),
+        ("01", "Auto-Clean & QA", "Flags missing cells, exact duplicates, casing errors, and potential PII columns."),
+        ("02", "Adaptive Analytics", "Adapts cleanly across Explore, Analyze, and Business datasets with instant charts."),
+        ("03", "AI Data Analyst", "Answers plain-English questions backed strictly by your verified summary tables."),
+        ("04", "Excel & PDF Exports", "Generates multi-sheet Excel workbooks (with Cleaning Log) and PDF summaries."),
     ]
     for col, (num, title, desc) in zip([f1, f2, f3, f4], cards):
         with col:
@@ -597,30 +679,35 @@ if st.session_state.get("raw_df") is None:
 # ---------------------------------------------------------------------------
 raw_df = st.session_state["raw_df"]
 active_df = st.session_state["active_df"]
+cleaning_log = st.session_state.get("cleaning_log", [])
 
 profile_df = data_profiling(active_df)
 qa_report = data_quality_engine(active_df)
 quality_score, approval = calculate_quality_score(qa_report)
 outliers_df = detect_outliers(active_df)
+pii_cols = detect_pii_columns(active_df)
 biz = build_business_analytics(active_df)
 
-st.markdown("## 📊 AI Data Analytics Platform")
+st.markdown(f"## 📊 AI Data Analytics Platform · `{app_mode}`")
 st.markdown(
     """
     <div class="step-strip">
         <span class="step-pill">1. Profile &amp; QA</span>
         <span class="step-pill">2. Review &amp; Clean</span>
-        <span class="step-pill">3. Business Dashboard</span>
+        <span class="step-pill">3. Insights Dashboard</span>
         <span class="step-pill">4. AI Analyst &amp; Export</span>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
+if pii_cols:
+    st.warning(f"🔒 Potential sensitive/PII columns detected: **{', '.join(pii_cols)}**. Review before sharing or running AI analysis.")
+
 tab1, tab2, tab3, tab4 = st.tabs([
     "1. Profile & QA",
     "2. Review & Clean",
-    "3. Business Dashboard",
+    "3. Insights Dashboard",
     "4. AI Analyst & Export",
 ])
 
@@ -631,12 +718,12 @@ with tab1:
     c3.metric("Quality Score", f"{quality_score}%")
     c4.metric("QA Status", approval)
     st.subheader("Column Profile")
-    st.dataframe(profile_df, use_container_width=True)
+    st.dataframe(profile_df, width="stretch")
     st.subheader("Data Quality Checks")
-    st.dataframe(qa_report, use_container_width=True)
+    st.dataframe(qa_report, width="stretch")
     if not outliers_df.empty:
         st.subheader("Outlier Detection (IQR)")
-        st.dataframe(outliers_df, use_container_width=True)
+        st.dataframe(outliers_df, width="stretch")
 
 with tab2:
     st.subheader("Data Cleaning Approval Centre")
@@ -647,7 +734,7 @@ with tab2:
 
     btn_col1, btn_col2 = st.columns([1, 3])
     with btn_col1:
-        if st.button("Apply Approved Cleaning", type="primary", use_container_width=True):
+        if st.button("Apply Approved Cleaning", type="primary", width="stretch"):
             df_clean, logs = clean_dataset(raw_df, remove_exact_duplicates=rm_dups, standardize_casing=std_case)
             if fill_missing:
                 for col in df_clean.columns:
@@ -664,21 +751,25 @@ with tab2:
                             df_clean[col] = df_clean[col].fillna(modes.iloc[0])
                             logs.append(f"Filled missing values in '{col}' with mode")
             st.session_state["active_df"] = df_clean
-            st.success("Cleaning applied! Refreshing all tabs.")
-            for item in logs:
-                st.write(f"- {item}")
+            st.session_state["cleaning_log"] = logs
             st.rerun()
 
     with btn_col2:
         if st.button("Revert to Raw Dataset"):
             st.session_state["active_df"] = raw_df.copy()
+            st.session_state["cleaning_log"] = ["Reverted to raw dataset"]
             st.rerun()
 
+    if cleaning_log:
+        st.subheader("Cleaning Audit Log")
+        for item in cleaning_log:
+            st.write(f"- {item}")
+
     st.subheader("Active Dataset Preview")
-    st.dataframe(active_df.head(20), use_container_width=True)
+    st.dataframe(active_df.head(20), width="stretch")
 
 with tab3:
-    st.subheader("Business Performance Dashboard")
+    st.subheader("Insights Dashboard")
     kpis = biz["business_kpis"]
     cols = st.columns(len(kpis))
     for i, (_, row) in enumerate(kpis.iterrows()):
@@ -692,74 +783,95 @@ with tab3:
         cols[i].metric(row["Metric"], fmt)
 
     st.write("")
-    c_left, c_right = st.columns(2)
-    if not biz["category_performance"].empty:
-        cat_tbl = biz["category_performance"]
-        fig_cat = style_chart(
-            px.bar(
-                cat_tbl,
-                x=cat_tbl.columns[0],
-                y="Revenue",
-                title="Revenue by Category",
-                color_discrete_sequence=["#10B981"],
+    if biz["has_retail_schema"]:
+        c_left, c_right = st.columns(2)
+        if not biz["category_performance"].empty:
+            cat_tbl = biz["category_performance"]
+            fig_cat = style_chart(
+                px.bar(
+                    cat_tbl,
+                    x=cat_tbl.columns[0],
+                    y="Revenue",
+                    title="Revenue by Category",
+                    color_discrete_sequence=["#10B981"],
+                )
             )
-        )
-        c_left.plotly_chart(fig_cat, use_container_width=True)
-    if not biz["region_performance"].empty:
-        reg_tbl = biz["region_performance"]
-        fig_reg = style_chart(
-            px.bar(
-                reg_tbl,
-                x=reg_tbl.columns[0],
-                y="Revenue",
-                title="Revenue by Region",
-                color_discrete_sequence=["#38BDF8"],
+            c_left.plotly_chart(fig_cat, width="stretch")
+        if not biz["region_performance"].empty:
+            reg_tbl = biz["region_performance"]
+            fig_reg = style_chart(
+                px.bar(
+                    reg_tbl,
+                    x=reg_tbl.columns[0],
+                    y="Revenue",
+                    title="Revenue by Region",
+                    color_discrete_sequence=["#38BDF8"],
+                )
             )
-        )
-        c_right.plotly_chart(fig_reg, use_container_width=True)
+            c_right.plotly_chart(fig_reg, width="stretch")
 
-    if not biz["monthly_performance"].empty:
-        fig_month = style_chart(
-            px.line(
-                biz["monthly_performance"],
-                x="Month",
-                y="Revenue",
-                markers=True,
-                title="Monthly Revenue Trend",
-                color_discrete_sequence=["#10B981"],
+        if not biz["monthly_performance"].empty:
+            fig_month = style_chart(
+                px.line(
+                    biz["monthly_performance"],
+                    x="Month",
+                    y="Revenue",
+                    markers=True,
+                    title="Monthly Revenue Trend",
+                    color_discrete_sequence=["#10B981"],
+                )
             )
-        )
-        st.plotly_chart(fig_month, use_container_width=True)
+            st.plotly_chart(fig_month, width="stretch")
 
-    if not biz["product_performance"].empty:
-        st.subheader("Top 10 Products by Revenue")
-        st.dataframe(biz["product_performance"].head(10), use_container_width=True)
+        if not biz["product_performance"].empty:
+            st.subheader("Top 10 Products by Revenue")
+            st.dataframe(biz["product_performance"].head(10), width="stretch")
 
-    st.divider()
-    a_col, m_col = st.columns(2)
-    with a_col:
-        st.subheader("ABC Product Segmentation")
-        if not biz["abc_analysis"].empty:
-            st.dataframe(biz["abc_analysis"], use_container_width=True)
-        else:
-            st.info("Upload a dataset with product and revenue columns to see ABC tiers.")
+        st.divider()
+        a_col, m_col = st.columns(2)
+        with a_col:
+            st.subheader("ABC Product Segmentation")
+            if not biz["abc_analysis"].empty:
+                st.dataframe(biz["abc_analysis"], width="stretch")
+            else:
+                st.info("Upload a dataset with product and revenue columns to see ABC tiers.")
 
-    with m_col:
-        st.subheader("Discount & Margin Leakage Audit")
-        if not biz["margin_leakage"].empty:
-            st.warning(f"Flagged {len(biz['margin_leakage'])} rows with high discounts (>=15%) or sold below cost.")
-            st.dataframe(biz["margin_leakage"], use_container_width=True)
-        else:
-            st.success("No margin leakage or high-discount risks detected.")
+        with m_col:
+            st.subheader("Discount & Margin Leakage Audit")
+            if not biz["margin_leakage"].empty:
+                st.warning(f"Flagged {len(biz['margin_leakage'])} rows with high discounts (>=15%) or sold below cost.")
+                st.dataframe(biz["margin_leakage"], width="stretch")
+            else:
+                st.success("No margin leakage or high-discount risks detected.")
+    else:
+        st.info("General schema detected — displaying adaptive summary statistics and top distributions.")
+        num_cols = active_df.select_dtypes(include=np.number).columns.tolist()
+        cat_cols = active_df.select_dtypes(include=["object", "string", "category"]).columns.tolist()
+        if num_cols:
+            st.subheader("Numeric Summary")
+            st.dataframe(active_df[num_cols].describe().T.round(2), width="stretch")
+        c_left, c_right = st.columns(2)
+        if num_cols:
+            fig_hist = style_chart(
+                px.histogram(active_df, x=num_cols[0], title=f"Distribution of {num_cols[0]}", color_discrete_sequence=["#10B981"])
+            )
+            c_left.plotly_chart(fig_hist, width="stretch")
+        if cat_cols:
+            top_counts = active_df[cat_cols[0]].fillna("Missing").astype(str).value_counts().head(10).reset_index()
+            top_counts.columns = [cat_cols[0], "Count"]
+            fig_bar = style_chart(
+                px.bar(top_counts, x=cat_cols[0], y="Count", title=f"Top {cat_cols[0]} Values", color_discrete_sequence=["#38BDF8"])
+            )
+            c_right.plotly_chart(fig_bar, width="stretch")
 
 with tab4:
-    st.subheader("Ask AI Business Analyst")
+    st.subheader("Ask AI Data Analyst")
     ai_calls = st.session_state.get("ai_calls", 0)
     st.caption(f"Session AI queries used: **{ai_calls} / {MAX_AI_QUERIES_PER_SESSION}**")
 
     question = st.text_area(
         "Ask a question about your data:",
-        placeholder="Which category and region generate the highest revenue?",
+        placeholder="Summarize the key findings and anomalies in this dataset.",
     )
     if st.button("Ask AI Analyst", type="primary"):
         api_key = st.secrets.get("GEMINI_API_KEY") if "GEMINI_API_KEY" in st.secrets else os.environ.get("GEMINI_API_KEY")
@@ -773,6 +885,7 @@ with tab4:
             from google import genai
             client = genai.Client(api_key=api_key)
             context = {
+                "workspace_mode": app_mode,
                 "business_kpis": biz["business_kpis"].to_dict(orient="records"),
                 "category_performance": biz["category_performance"].to_dict(orient="records"),
                 "region_performance": biz["region_performance"].to_dict(orient="records"),
@@ -780,14 +893,15 @@ with tab4:
                 "qa_report": qa_report.to_dict(orient="records"),
                 "abc_analysis": biz["abc_analysis"].head(15).to_dict(orient="records") if not biz["abc_analysis"].empty else [],
                 "margin_leakage_count": len(biz["margin_leakage"]),
+                "pii_columns_detected": pii_cols,
             }
             prompt = (
-                "You are an experienced Retail Business Analyst. "
+                "You are an experienced Data Analyst. "
                 f"Analyze these verified analytics results:\n{json.dumps(context, default=str)}\n\n"
                 f"USER QUESTION: {question}\n\n"
                 "Answer using ONLY exact numbers from the supplied data. "
-                "Format currency values in Indian Rupees (₹ / INR). "
-                "Structure as: Direct Answer, Data Evidence, Business Interpretation, Recommendations."
+                "Do not invent missing values. "
+                "Structure as: Direct Answer, Data Evidence, Interpretation, Recommendations."
             )
             with st.spinner("Analyzing your data..."):
                 resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
@@ -799,20 +913,20 @@ with tab4:
     d1, d2 = st.columns(2)
     d1.download_button(
         "📥 Download Excel Report (.xlsx)",
-        data=make_excel_bytes(raw_df, active_df, profile_df, qa_report, biz),
+        data=make_excel_bytes(raw_df, active_df, profile_df, qa_report, biz, cleaning_log),
         file_name="AI_Data_Analytics_Final_Report.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True,
+        width="stretch",
     )
     d2.download_button(
         "📄 Download PDF Summary (.pdf)",
         data=make_pdf_bytes(quality_score, approval, biz),
         file_name="AI_Data_Analytics_Summary.pdf",
         mime="application/pdf",
-        use_container_width=True,
+        width="stretch",
     )
 
 st.markdown(
-    '<div class="app-footer">AI Data Analytics Platform · Automated Profiling, QA, Business Intelligence &amp; Reporting</div>',
+    '<div class="app-footer">AI Data Analytics Platform · Automated Profiling, QA, Adaptive Intelligence &amp; Reporting</div>',
     unsafe_allow_html=True,
 )
