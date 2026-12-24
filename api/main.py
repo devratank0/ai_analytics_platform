@@ -3,6 +3,7 @@ import io
 from typing import List, Optional
 
 import pandas as pd
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
@@ -20,6 +21,18 @@ from analytics_core.exporters import export_excel_bytes, export_pdf_bytes
 from ai_services import build_analyst_prompt, prepare_analytics_context
 
 app = FastAPI(title="AI Data Analytics Platform API", version="0.3.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 
 def _read_upload(filename: str, content: bytes) -> pd.DataFrame:

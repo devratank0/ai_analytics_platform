@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  --brand-navy: #101d35;
+  --brand-blue: #2563eb;
+  --brand-teal: #14b8a6;
+  --surface-bg: #f1f5f9;
+  --surface-card: #ffffff;
+  --border-subtle: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+}
+
+html,
+body {
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
+}
