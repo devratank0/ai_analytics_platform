@@ -362,7 +362,7 @@ def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
         cleaned_df.to_excel(writer, sheet_name="Cleaned Data", index=False)
         profile.to_excel(writer, sheet_name="Data Profile", index=False)
 
-qa_report.to_excel(writer, sheet_name="QA Report", index=False)
+        qa_report.to_excel(writer, sheet_name="QA Report", index=False)
         biz["business_kpis"].to_excel(writer, sheet_name="Business KPIs", index=False)
         if not biz["category_performance"].empty:
             biz["category_performance"].to_excel(writer, sheet_name="By Category", index=False)
