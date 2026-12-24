@@ -1,4 +1,5 @@
 """FastAPI backend exposing analytics_core and ai_services."""
+
 import io
 from typing import List, Optional
 
@@ -27,6 +28,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "https://ai-analytics-platform-theta.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
