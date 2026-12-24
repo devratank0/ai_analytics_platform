@@ -1,21 +1,21 @@
 # AI-Powered Data Analytics Automation Platform
 
-An end-to-end Google Colab analytics pipeline that lets you upload any CSV or Excel dataset, automatically profile and clean it, validate data quality, calculate schema-aware business KPIs, query results with Gemini, and export Excel and PDF reports.
+🚀 **Live Web App:** [Launch AI Data Analytics Platform](https://aianalyticsplatform-epopkespzpqzqrstmpzv32.streamlit.app/)
 
-## Pipeline Overview
+Turn messy CSV and Excel spreadsheets into QA-checked KPI dashboards, ABC product tiers, margin leakage audits, AI-assisted business summaries, and one-click Excel/PDF exports.
 
-1. **00 — Environment Setup:** Installs and imports `pandas`, `numpy`, `openpyxl`, `plotly`, `scikit-learn`, `reportlab`, `google-genai`, and `ipywidgets`.
-2. **01 — Core Functions:** Data profiling, cleaning (column normalization, whitespace trimming, Title Case standardization for low-cardinality text columns, duplicate removal), transformation rules, and a data quality engine.
-3. **02 — EDA, Statistics & Business Analytics:** Automated EDA, IQR outlier detection, Plotly visualizations, and schema-aware KPI calculation (revenue, profit, category, region, product, and monthly trends).
-4. **03 — Upload & Run:** Single upload path for CSV/Excel files that runs the consolidated pipeline once.
-5. **04 — Interactive Cleaning Approval Centre:** Review and toggle duplicate removal, whitespace trimming, and missing-value imputation; applying approved changes refreshes QA scores, KPIs, and Gemini context.
-6. **05 — Business Performance Dashboard:** KPI summary cards, category/region bar charts, monthly revenue trend line, and top-10 products table.
-7. **06 — Gemini AI Business Analyst:** Interactive Q&A widget powered by `gemini-3.5-flash-lite` using full summary tables instead of truncated slices.
-8. **07 — Export Deliverables:** Generates and downloads `AI_Data_Analytics_Final_Report.xlsx` (multi-sheet workbook) and `AI_Data_Analytics_Summary.pdf`.
+## What's Included
+- **1-Click Sample Dataset & Caching:** Test all workflows immediately or upload `.csv` / `.xlsx` / `.xls` files with `@st.cache_data` caching.
+- **Automated Profiling & QA:** Flags missing cells, exact duplicates, casing inconsistencies, and IQR outliers with a quality score.
+- **Cleaning Approval Centre:** Apply duplicate removal, Title Case standardization, and missing-value imputation—or revert to the raw dataset.
+- **Business Performance Dashboard:** Tracks revenue, profit, category/region/monthly trends, **ABC Product Segmentation**, and **Discount & Margin Leakage Audits**.
+- **AI Business Analyst & Exports:** Ask grounded questions (session-capped) and download multi-sheet Excel workbooks (`AI_Data_Analytics_Final_Report.xlsx`) plus executive PDF summaries (`AI_Data_Analytics_Summary.pdf`).
+- **Google Colab Companion:** Includes the notebook workflow (`AI_Data_Analytics_Automation_.ipynb`) for cell-by-cell experimentation.
 
-## How to Run
+## How to Use
+1. Open the [live Streamlit app](https://aianalyticsplatform-epopkespzpqzqrstmpzv32.streamlit.app/) and click **Try Sample Dataset** or upload a CSV/Excel file.
+2. Review **1. Profile & QA**, apply cleaning in **2. Review & Clean**, and inspect KPIs/audits in **3. Business Dashboard**.
+3. Query your metrics and export reports in **4. AI Analyst & Export**.
 
-1. Open the notebook in Google Colab.
-2. *(Optional)* Add `GEMINI_API_KEY` in **Colab Secrets** (or as an environment variable) to enable Section 06. The core analytics engine works without an API key.
-3. Run all cells from top to bottom and upload a CSV or Excel dataset in Section 03.
-4. Review and click **Apply Approved Cleaning** in Section 04 to refresh downstream metrics to a clean QA score.
+## Privacy
+Uploaded files are processed in memory during the active session and are not stored on disk.
