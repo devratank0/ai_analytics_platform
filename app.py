@@ -12,60 +12,146 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 st.set_page_config(
-    page_title="AI-Powered Data Analytics Platform",
+    page_title="AI Data Analytics Platform",
     page_icon="📊",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 # ---------------------------------------------------------------------------
-# Subtle UI Styling
+# Professional SaaS Styling
 # ---------------------------------------------------------------------------
 st.markdown(
     """
     <style>
+    .block-container {
+        padding-top: 1.8rem;
+        padding-bottom: 2.5rem;
+        max-width: 1280px;
+    }
+    .eyebrow {
+        display: inline-block;
+        padding: 0.25rem 0.7rem;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #34D399;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        margin-bottom: 0.85rem;
+    }
     .hero-box {
-        padding: 2rem 2rem 1.5rem 2rem;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+        padding: 2.4rem 2.2rem;
+        border-radius: 16px;
+        background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.18), transparent 45%),
+                    linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
         border: 1px solid #334155;
         margin-bottom: 1.5rem;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
     }
     .hero-title {
-        font-size: 2.1rem;
+        font-size: 2.25rem;
         font-weight: 800;
         color: #F8FAFC;
-        margin-bottom: 0.4rem;
+        line-height: 1.2;
+        margin-bottom: 0.6rem;
     }
     .hero-sub {
         font-size: 1.05rem;
         color: #CBD5E1;
-        margin-bottom: 0.8rem;
+        max-width: 780px;
+        line-height: 1.55;
     }
     .feature-card {
-        padding: 1.15rem;
-        border-radius: 12px;
-        background-color: #1E293B;
+        padding: 1.3rem 1.2rem;
+        border-radius: 14px;
+        background: #1E293B;
         border: 1px solid #334155;
         height: 100%;
     }
+    .feature-num {
+        display: inline-block;
+        width: 28px;
+        height: 28px;
+        line-height: 28px;
+        text-align: center;
+        border-radius: 8px;
+        background: rgba(16, 185, 129, 0.15);
+        color: #34D399;
+        font-weight: 700;
+        font-size: 0.85rem;
+        margin-bottom: 0.65rem;
+    }
     .feature-title {
         font-weight: 700;
-        font-size: 1rem;
-        color: #10B981;
+        font-size: 1.02rem;
+        color: #F8FAFC;
         margin-bottom: 0.35rem;
     }
     .feature-desc {
-        font-size: 0.9rem;
+        font-size: 0.89rem;
+        color: #94A3B8;
+        line-height: 1.45;
+    }
+    .step-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0.6rem 0 1.1rem 0;
+    }
+    .step-pill {
+        padding: 0.35rem 0.85rem;
+        border-radius: 999px;
+        background: #1E293B;
+        border: 1px solid #334155;
         color: #CBD5E1;
+        font-size: 0.82rem;
+        font-weight: 600;
     }
     .privacy-strip {
-        margin-top: 1.5rem;
-        padding: 0.75rem 1rem;
-        border-radius: 8px;
-        background-color: rgba(16, 185, 129, 0.08);
+        margin-top: 1.8rem;
+        padding: 0.85rem 1.1rem;
+        border-radius: 10px;
+        background: rgba(16, 185, 129, 0.08);
         border: 1px solid rgba(16, 185, 129, 0.25);
         color: #A7F3D0;
         font-size: 0.88rem;
+        text-align: center;
+    }
+    div[data-testid="stMetric"] {
+        background: #1E293B;
+        border: 1px solid #334155;
+        padding: 0.9rem 1rem;
+        border-radius: 12px;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: 1.4rem !important;
+        white-space: normal !important;
+        overflow-wrap: break-word !important;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.5rem;
+        border-bottom: 1px solid #334155;
+        padding-bottom: 0.25rem;
+    }
+    .stTabs [data-baseweb="tab"] {
+        background: transparent;
+        border-radius: 8px 8px 0 0;
+        padding: 0.55rem 1rem;
+        font-weight: 600;
+        color: #94A3B8;
+    }
+    .stTabs [aria-selected="true"] {
+        color: #10B981 !important;
+    }
+    .app-footer {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #334155;
+        color: #64748B;
+        font-size: 0.8rem;
         text-align: center;
     }
     </style>
@@ -100,7 +186,6 @@ def load_sample_data() -> pd.DataFrame:
         ("ORD10016", "2025-08-29", "CUST1016", "West", "Home & Kitchen", "Water Bottle", 8, 499, 0.10, 180, "Cash"),
         ("ORD10017", "2025-09-14", "CUST1017", "Central", "Furniture", "Office Chair", 4, 7500, 0.05, 4800, "Debit Card"),
         ("ORD10018", "2025-09-27", "CUST1018", "East", "Clothing", "Jacket", 3, 3299, 0.18, 1750, "UPI"),
-        # Intentional exact duplicate row to demonstrate QA & cleaning
         ("ORD10018", "2025-09-27", "CUST1018", "East", "Clothing", "Jacket", 3, 3299, 0.18, 1750, "UPI"),
     ]
     return pd.DataFrame(
@@ -122,7 +207,7 @@ def load_uploaded_file(file_bytes: bytes, file_name: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Core Analytics Functions
+# Core Analytics Engine
 # ---------------------------------------------------------------------------
 def data_profiling(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({
@@ -267,7 +352,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
     if revenue_col:
         df["_Revenue"] = pd.to_numeric(df[revenue_col], errors="coerce")
     elif quantity_col and price_col:
-        gross = pd.to_numeric(df[quantity_col], errors="coerce") * pd.to_numeric(df[price_col], errors="coerce")
+        gross = pd.to_numeric(df[price_col], errors="coerce")
         df["_Revenue"] = gross * (1 - df["_Discount"])
     else:
         df["_Revenue"] = np.nan
@@ -314,7 +399,6 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
             .sort_values("Month")
         )
 
-    # Margin Leakage Audit
     margin_leakage = pd.DataFrame()
     if price_col and cost_col:
         price_num = pd.to_numeric(df[price_col], errors="coerce")
@@ -332,7 +416,6 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
             )
             margin_leakage = leak_df.head(50)
 
-    # ABC Product Segmentation
     product_perf = grouped(product_col)
     abc_table = pd.DataFrame()
     if not product_perf.empty and product_perf["Revenue"].sum() > 0:
@@ -361,7 +444,6 @@ def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
         raw_df.to_excel(writer, sheet_name="Original Data", index=False)
         cleaned_df.to_excel(writer, sheet_name="Cleaned Data", index=False)
         profile.to_excel(writer, sheet_name="Data Profile", index=False)
-
         qa_report.to_excel(writer, sheet_name="QA Report", index=False)
         biz["business_kpis"].to_excel(writer, sheet_name="Business KPIs", index=False)
         if not biz["category_performance"].empty:
@@ -415,25 +497,40 @@ def make_pdf_bytes(quality_score, approval, biz) -> bytes:
     return buf.getvalue()
 
 
+def style_chart(fig):
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(30,41,59,0.55)",
+        font=dict(color="#E2E8F0"),
+        title_font=dict(size=15, color="#F8FAFC"),
+        margin=dict(l=20, r=20, t=48, b=20),
+    )
+    return fig
+
+
 # ---------------------------------------------------------------------------
 # Sidebar
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.header("1. Upload Dataset")
-    uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
+    st.markdown("### 📊 Data Analytics Studio")
+    st.caption("Upload a spreadsheet or load the demo dataset to start.")
     st.divider()
-    if st.button("🚀 Try Sample Dataset", use_container_width=True):
+    uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
+    if st.button("🚀 Try Sample Dataset", use_container_width=True, type="primary"):
+        sample_df = load_sample_data()
         st.session_state["file_key"] = "sample_retail_dataset"
-        st.session_state["raw_df"] = load_sample_data()
-        st.session_state["active_df"] = clean_dataset(load_sample_data())[0]
+        st.session_state["raw_df"] = sample_df
+        st.session_state["active_df"] = clean_dataset(sample_df)[0]
         st.rerun()
     if st.session_state.get("raw_df") is not None:
         if st.button("🔄 Reset / Clear Data", use_container_width=True):
             for k in ["file_key", "raw_df", "active_df"]:
                 st.session_state.pop(k, None)
             st.rerun()
+    st.divider()
+    st.caption("🔒 Session-only processing. Files are kept in memory and never stored.")
 
-# Load uploaded file if present
 if uploaded_file is not None:
     file_key = f"{uploaded_file.name}_{uploaded_file.size}"
     if st.session_state.get("file_key") != file_key:
@@ -443,16 +540,17 @@ if uploaded_file is not None:
         st.session_state["active_df"] = clean_dataset(raw_df)[0]
 
 # ---------------------------------------------------------------------------
-# Landing View (Hero + 4 Feature Cards + Privacy Strip)
+# Landing View (No Dataset Loaded)
 # ---------------------------------------------------------------------------
 if st.session_state.get("raw_df") is None:
     st.markdown(
         """
         <div class="hero-box">
-            <div class="hero-title">📊 Turn Messy Excel Sheets into Board-Ready Reports in 30 Seconds</div>
+            <div class="eyebrow">Automated Business Intelligence</div>
+            <div class="hero-title">Turn Messy Excel Sheets into Board-Ready Reports in 30 Seconds</div>
             <div class="hero-sub">
-                Automated data profiling, quality auditing, interactive KPI dashboards, margin leakage checks,
-                Gemini AI business insights, and instant Excel/PDF exports.
+                Profile raw spreadsheets, audit data quality, detect margin leakage and ABC product tiers,
+                ask plain-English business questions, and export polished Excel &amp; PDF reports.
             </div>
         </div>
         """,
@@ -461,40 +559,33 @@ if st.session_state.get("raw_df") is None:
 
     cta1, cta2 = st.columns([1, 2])
     with cta1:
-        if st.button("🚀 Try Sample Retail Dataset", type="primary", use_container_width=True):
+        if st.button("🚀 Launch Sample Retail Dataset", type="primary", use_container_width=True):
+            sample_df = load_sample_data()
             st.session_state["file_key"] = "sample_retail_dataset"
-            st.session_state["raw_df"] = load_sample_data()
-            st.session_state["active_df"] = clean_dataset(load_sample_data())[0]
+            st.session_state["raw_df"] = sample_df
+            st.session_state["active_df"] = clean_dataset(sample_df)[0]
             st.rerun()
     with cta2:
-        st.info("👈 Or upload your own **CSV / Excel** file from the left sidebar to begin.")
+        st.info("👈 Or upload your own **CSV / Excel** file from the left sidebar.")
 
     st.write("")
     f1, f2, f3, f4 = st.columns(4)
-    with f1:
-        st.markdown(
-            '<div class="feature-card"><div class="feature-title">1. Auto-Clean & QA</div>'
-            '<div class="feature-desc">Detects missing cells, duplicates, casing errors, and scores your dataset automatically.</div></div>',
-            unsafe_allow_html=True,
-        )
-    with f2:
-        st.markdown(
-            '<div class="feature-card"><div class="feature-title">2. Interactive KPIs</div>'
-            '<div class="feature-desc">Revenue, profit, category, region, monthly trends, ABC tiers, and margin leakage flags.</div></div>',
-            unsafe_allow_html=True,
-        )
-    with f3:
-        st.markdown(
-            '<div class="feature-card"><div class="feature-title">3. Gemini AI Analyst</div>'
-            '<div class="feature-desc">Ask plain-English questions backed strictly by your verified analytics summary tables.</div></div>',
-            unsafe_allow_html=True,
-        )
-    with f4:
-        st.markdown(
-            '<div class="feature-card"><div class="feature-title">4. Excel & PDF Exports</div>'
-            '<div class="feature-desc">Download multi-sheet Excel workbooks and clean executive PDF summaries in one click.</div></div>',
-            unsafe_allow_html=True,
-        )
+    cards = [
+        ("01", "Auto-Clean & QA", "Flags missing cells, exact duplicates, and casing errors with an instant quality score."),
+        ("02", "Interactive KPIs", "Tracks revenue, profit, category, region, monthly trends, ABC tiers, and margin risks."),
+        ("03", "AI Business Analyst", "Answers plain-English questions backed strictly by your verified analytics summary tables."),
+        ("04", "Excel & PDF Exports", "Generates multi-sheet Excel workbooks and executive PDF summaries in one click."),
+    ]
+    for col, (num, title, desc) in zip([f1, f2, f3, f4], cards):
+        with col:
+            st.markdown(
+                f'<div class="feature-card">'
+                f'<div class="feature-num">{num}</div>'
+                f'<div class="feature-title">{title}</div>'
+                f'<div class="feature-desc">{desc}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
 
     st.markdown(
         '<div class="privacy-strip">🔒 <b>Privacy first:</b> Your data stays in memory during your session — never stored, shared, or sold.</div>',
@@ -503,7 +594,7 @@ if st.session_state.get("raw_df") is None:
     st.stop()
 
 # ---------------------------------------------------------------------------
-# Main App Workflow (When Dataset Is Loaded)
+# Main App Workflow (Dataset Loaded)
 # ---------------------------------------------------------------------------
 raw_df = st.session_state["raw_df"]
 active_df = st.session_state["active_df"]
@@ -514,8 +605,18 @@ quality_score, approval = calculate_quality_score(qa_report)
 outliers_df = detect_outliers(active_df)
 biz = build_business_analytics(active_df)
 
-st.title("📊 AI-Powered Data Analytics Platform")
-st.caption("**Workflow:** 1. Profile & QA → 2. Review & Clean → 3. Business Dashboard (with Margin Leakage & ABC) → 4. AI Analyst & Export")
+st.markdown("## 📊 AI Data Analytics Platform")
+st.markdown(
+    """
+    <div class="step-strip">
+        <span class="step-pill">1. Profile &amp; QA</span>
+        <span class="step-pill">2. Review &amp; Clean</span>
+        <span class="step-pill">3. Business Dashboard</span>
+        <span class="step-pill">4. AI Analyst &amp; Export</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "1. Profile & QA",
@@ -591,16 +692,45 @@ with tab3:
             fmt = f"{val:,.2f}"
         cols[i].metric(row["Metric"], fmt)
 
+    st.write("")
     c_left, c_right = st.columns(2)
     if not biz["category_performance"].empty:
         cat_tbl = biz["category_performance"]
-        c_left.plotly_chart(px.bar(cat_tbl, x=cat_tbl.columns[0], y="Revenue", title="Revenue by Category"), use_container_width=True)
+        fig_cat = style_chart(
+            px.bar(
+                cat_tbl,
+                x=cat_tbl.columns[0],
+                y="Revenue",
+                title="Revenue by Category",
+                color_discrete_sequence=["#10B981"],
+            )
+        )
+        c_left.plotly_chart(fig_cat, use_container_width=True)
     if not biz["region_performance"].empty:
         reg_tbl = biz["region_performance"]
-        c_right.plotly_chart(px.bar(reg_tbl, x=reg_tbl.columns[0], y="Revenue", title="Revenue by Region"), use_container_width=True)
+        fig_reg = style_chart(
+            px.bar(
+                reg_tbl,
+                x=reg_tbl.columns[0],
+                y="Revenue",
+                title="Revenue by Region",
+                color_discrete_sequence=["#38BDF8"],
+            )
+        )
+        c_right.plotly_chart(fig_reg, use_container_width=True)
 
     if not biz["monthly_performance"].empty:
-        st.plotly_chart(px.line(biz["monthly_performance"], x="Month", y="Revenue", markers=True, title="Monthly Revenue Trend"), use_container_width=True)
+        fig_month = style_chart(
+            px.line(
+                biz["monthly_performance"],
+                x="Month",
+                y="Revenue",
+                markers=True,
+                title="Monthly Revenue Trend",
+                color_discrete_sequence=["#10B981"],
+            )
+        )
+        st.plotly_chart(fig_month, use_container_width=True)
 
     if not biz["product_performance"].empty:
         st.subheader("Top 10 Products by Revenue")
@@ -624,17 +754,20 @@ with tab3:
             st.success("No margin leakage or high-discount risks detected.")
 
 with tab4:
-    st.subheader("Ask Gemini AI Business Analyst")
+    st.subheader("Ask AI Business Analyst")
     ai_calls = st.session_state.get("ai_calls", 0)
     st.caption(f"Session AI queries used: **{ai_calls} / {MAX_AI_QUERIES_PER_SESSION}**")
 
-    question = st.text_area("Ask a question about your data:", placeholder="Which category and region generate the highest revenue?")
+    question = st.text_area(
+        "Ask a question about your data:",
+        placeholder="Which category and region generate the highest revenue?",
+    )
     if st.button("Ask AI Analyst", type="primary"):
         api_key = st.secrets.get("GEMINI_API_KEY") if "GEMINI_API_KEY" in st.secrets else os.environ.get("GEMINI_API_KEY")
         if ai_calls >= MAX_AI_QUERIES_PER_SESSION:
             st.warning(f"You have reached the session limit of {MAX_AI_QUERIES_PER_SESSION} AI queries.")
         elif not api_key:
-            st.warning("Add GEMINI_API_KEY in Streamlit Secrets (Settings → Secrets) to enable AI analysis.")
+            st.warning("AI analysis is currently unavailable. Please try again later.")
         elif not question.strip():
             st.warning("Please enter a question first.")
         else:
@@ -654,9 +787,10 @@ with tab4:
                 f"Analyze these verified analytics results:\n{json.dumps(context, default=str)}\n\n"
                 f"USER QUESTION: {question}\n\n"
                 "Answer using ONLY exact numbers from the supplied data. "
+                "Format currency values in Indian Rupees (₹ / INR). "
                 "Structure as: Direct Answer, Data Evidence, Business Interpretation, Recommendations."
             )
-            with st.spinner("Analyzing with Gemini..."):
+            with st.spinner("Analyzing your data..."):
                 resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
                 st.session_state["ai_calls"] = ai_calls + 1
                 st.markdown(resp.text)
@@ -678,3 +812,8 @@ with tab4:
         mime="application/pdf",
         use_container_width=True,
     )
+
+st.markdown(
+    '<div class="app-footer">AI Data Analytics Platform · Automated Profiling, QA, Business Intelligence &amp; Reporting</div>',
+    unsafe_allow_html=True,
+)
