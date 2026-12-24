@@ -4,7 +4,7 @@
 - **Phase 2 (`analytics_core/` + `ai_services/` + tests):** Completed (PR #1, `dae3b99`)
 - **Phase 3 (FastAPI backend `api/main.py` + tests):** Completed (PR #2, `5da622b`)
 - **Phase 4 (GitHub Actions `pytest CI` + `requirements.txt`):** Completed (PR #3, `b6d35b9`, fixed `ec9adbf`)
-- **Phase 5.1 (Next.js scaffold, design tokens, typed API client):** In Progress
-- **Phase 5.2 (CORS in `api/main.py` + Marketing Homepage `/`):** Pending
+- **Phase 5.1 (Next.js scaffold, design tokens, typed API client):** Completed (`d52d628`)
+- **Phase 5.2 (CORS in `api/main.py` + Marketing Homepage `/`):** In Progress
 - **Phase 5.3 (3-Panel Workspace `/app` wired to FastAPI):** Pending
 - **Phase 5.4 (Secondary pages, SEO, production build check):** Pending
