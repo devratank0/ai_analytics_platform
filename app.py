@@ -361,3 +361,320 @@ def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
         raw_df.to_excel(writer, sheet_name="Original Data", index=False)
         cleaned_df.to_excel(writer, sheet_name="Cleaned Data", index=False)
         profile.to_excel(writer, sheet_name="Data Profile", index=False)
+
+qa_report.to_excel(writer, sheet_name="QA Report", index=False)
+        biz["business_kpis"].to_excel(writer, sheet_name="Business KPIs", index=False)
+        if not biz["category_performance"].empty:
+            biz["category_performance"].to_excel(writer, sheet_name="By Category", index=False)
+        if not biz["region_performance"].empty:
+            biz["region_performance"].to_excel(writer, sheet_name="By Region", index=False)
+        if not biz["product_performance"].empty:
+            biz["product_performance"].to_excel(writer, sheet_name="By Product", index=False)
+        if not biz["abc_analysis"].empty:
+            biz["abc_analysis"].to_excel(writer, sheet_name="ABC Analysis", index=False)
+        if not biz["margin_leakage"].empty:
+            biz["margin_leakage"].to_excel(writer, sheet_name="Margin Leakage", index=False)
+    return buf.getvalue()
+
+
+def make_pdf_bytes(quality_score, approval, biz) -> bytes:
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph("AI Data Analytics Summary", styles["Title"]),
+        Spacer(1, 14),
+        Paragraph(f"Quality Score: {quality_score}% | Status: {approval}", styles["Heading2"]),
+        Spacer(1, 10),
+    ]
+    rows = [["Metric", "Value"]]
+    for _, r in biz["business_kpis"].iterrows():
+        val = r["Value"]
+        if pd.isna(val):
+            fmt = "N/A"
+        elif "Revenue" in r["Metric"] or "Profit" in r["Metric"]:
+            fmt = f"INR {val:,.2f}"
+        else:
+            fmt = f"{val:,.2f}"
+        rows.append([str(r["Metric"]), fmt])
+    tbl = Table(rows, repeatRows=1)
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("PADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(tbl)
+    story.append(Spacer(1, 24))
+    story.append(
+        Paragraph(
+            "Generated with AI Data Analytics Platform — analyze your own CSV/Excel free.",
+            styles["Italic"],
+        )
+    )
+    doc.build(story)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Sidebar
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.header("1. Upload Dataset")
+    uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
+    st.divider()
+    if st.button("🚀 Try Sample Dataset", use_container_width=True):
+        st.session_state["file_key"] = "sample_retail_dataset"
+        st.session_state["raw_df"] = load_sample_data()
+        st.session_state["active_df"] = clean_dataset(load_sample_data())[0]
+        st.rerun()
+    if st.session_state.get("raw_df") is not None:
+        if st.button("🔄 Reset / Clear Data", use_container_width=True):
+            for k in ["file_key", "raw_df", "active_df"]:
+                st.session_state.pop(k, None)
+            st.rerun()
+
+# Load uploaded file if present
+if uploaded_file is not None:
+    file_key = f"{uploaded_file.name}_{uploaded_file.size}"
+    if st.session_state.get("file_key") != file_key:
+        raw_df = load_uploaded_file(uploaded_file.getvalue(), uploaded_file.name)
+        st.session_state["file_key"] = file_key
+        st.session_state["raw_df"] = raw_df
+        st.session_state["active_df"] = clean_dataset(raw_df)[0]
+
+# ---------------------------------------------------------------------------
+# Landing View (Hero + 4 Feature Cards + Privacy Strip)
+# ---------------------------------------------------------------------------
+if st.session_state.get("raw_df") is None:
+    st.markdown(
+        """
+        <div class="hero-box">
+            <div class="hero-title">📊 Turn Messy Excel Sheets into Board-Ready Reports in 30 Seconds</div>
+            <div class="hero-sub">
+                Automated data profiling, quality auditing, interactive KPI dashboards, margin leakage checks,
+                Gemini AI business insights, and instant Excel/PDF exports.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    cta1, cta2 = st.columns([1, 2])
+    with cta1:
+        if st.button("🚀 Try Sample Retail Dataset", type="primary", use_container_width=True):
+            st.session_state["file_key"] = "sample_retail_dataset"
+            st.session_state["raw_df"] = load_sample_data()
+            st.session_state["active_df"] = clean_dataset(load_sample_data())[0]
+            st.rerun()
+    with cta2:
+        st.info("👈 Or upload your own **CSV / Excel** file from the left sidebar to begin.")
+
+    st.write("")
+    f1, f2, f3, f4 = st.columns(4)
+    with f1:
+        st.markdown(
+            '<div class="feature-card"><div class="feature-title">1. Auto-Clean & QA</div>'
+            '<div class="feature-desc">Detects missing cells, duplicates, casing errors, and scores your dataset automatically.</div></div>',
+            unsafe_allow_html=True,
+        )
+    with f2:
+        st.markdown(
+            '<div class="feature-card"><div class="feature-title">2. Interactive KPIs</div>'
+            '<div class="feature-desc">Revenue, profit, category, region, monthly trends, ABC tiers, and margin leakage flags.</div></div>',
+            unsafe_allow_html=True,
+        )
+    with f3:
+        st.markdown(
+            '<div class="feature-card"><div class="feature-title">3. Gemini AI Analyst</div>'
+            '<div class="feature-desc">Ask plain-English questions backed strictly by your verified analytics summary tables.</div></div>',
+            unsafe_allow_html=True,
+        )
+    with f4:
+        st.markdown(
+            '<div class="feature-card"><div class="feature-title">4. Excel & PDF Exports</div>'
+            '<div class="feature-desc">Download multi-sheet Excel workbooks and clean executive PDF summaries in one click.</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        '<div class="privacy-strip">🔒 <b>Privacy first:</b> Your data stays in memory during your session — never stored, shared, or sold.</div>',
+        unsafe_allow_html=True,
+    )
+    st.stop()
+
+# ---------------------------------------------------------------------------
+# Main App Workflow (When Dataset Is Loaded)
+# ---------------------------------------------------------------------------
+raw_df = st.session_state["raw_df"]
+active_df = st.session_state["active_df"]
+
+profile_df = data_profiling(active_df)
+qa_report = data_quality_engine(active_df)
+quality_score, approval = calculate_quality_score(qa_report)
+outliers_df = detect_outliers(active_df)
+biz = build_business_analytics(active_df)
+
+st.title("📊 AI-Powered Data Analytics Platform")
+st.caption("**Workflow:** 1. Profile & QA → 2. Review & Clean → 3. Business Dashboard (with Margin Leakage & ABC) → 4. AI Analyst & Export")
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "1. Profile & QA",
+    "2. Review & Clean",
+    "3. Business Dashboard",
+    "4. AI Analyst & Export",
+])
+
+with tab1:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Rows", f"{len(active_df):,}")
+    c2.metric("Columns", f"{active_df.shape[1]:,}")
+    c3.metric("Quality Score", f"{quality_score}%")
+    c4.metric("QA Status", approval)
+    st.subheader("Column Profile")
+    st.dataframe(profile_df, use_container_width=True)
+    st.subheader("Data Quality Checks")
+    st.dataframe(qa_report, use_container_width=True)
+    if not outliers_df.empty:
+        st.subheader("Outlier Detection (IQR)")
+        st.dataframe(outliers_df, use_container_width=True)
+
+with tab2:
+    st.subheader("Data Cleaning Approval Centre")
+    dup_count = int(raw_df.duplicated().sum())
+    rm_dups = st.checkbox(f"Remove {dup_count} exact duplicate rows", value=True)
+    std_case = st.checkbox("Standardize text casing (Title Case) for categorical columns", value=True)
+    fill_missing = st.checkbox("Fill missing values (median for numeric, mode for text)", value=True)
+
+    btn_col1, btn_col2 = st.columns([1, 3])
+    with btn_col1:
+        if st.button("Apply Approved Cleaning", type="primary", use_container_width=True):
+            df_clean, logs = clean_dataset(raw_df, remove_exact_duplicates=rm_dups, standardize_casing=std_case)
+            if fill_missing:
+                for col in df_clean.columns:
+                    if df_clean[col].isna().sum() == 0:
+                        continue
+                    if pd.api.types.is_numeric_dtype(df_clean[col]):
+                        val = df_clean[col].median()
+                        if pd.notna(val):
+                            df_clean[col] = df_clean[col].fillna(val)
+                            logs.append(f"Filled missing values in '{col}' with median")
+                    else:
+                        modes = df_clean[col].mode(dropna=True)
+                        if not modes.empty:
+                            df_clean[col] = df_clean[col].fillna(modes.iloc[0])
+                            logs.append(f"Filled missing values in '{col}' with mode")
+            st.session_state["active_df"] = df_clean
+            st.success("Cleaning applied! Refreshing all tabs.")
+            for item in logs:
+                st.write(f"- {item}")
+            st.rerun()
+
+    with btn_col2:
+        if st.button("Revert to Raw Dataset"):
+            st.session_state["active_df"] = raw_df.copy()
+            st.rerun()
+
+    st.subheader("Active Dataset Preview")
+    st.dataframe(active_df.head(20), use_container_width=True)
+
+with tab3:
+    st.subheader("Business Performance Dashboard")
+    kpis = biz["business_kpis"]
+    cols = st.columns(len(kpis))
+    for i, (_, row) in enumerate(kpis.iterrows()):
+        val = row["Value"]
+        if pd.isna(val):
+            fmt = "N/A"
+        elif "Revenue" in row["Metric"] or "Profit" in row["Metric"]:
+            fmt = f"₹{val:,.2f}"
+        else:
+            fmt = f"{val:,.2f}"
+        cols[i].metric(row["Metric"], fmt)
+
+    c_left, c_right = st.columns(2)
+    if not biz["category_performance"].empty:
+        cat_tbl = biz["category_performance"]
+        c_left.plotly_chart(px.bar(cat_tbl, x=cat_tbl.columns[0], y="Revenue", title="Revenue by Category"), use_container_width=True)
+    if not biz["region_performance"].empty:
+        reg_tbl = biz["region_performance"]
+        c_right.plotly_chart(px.bar(reg_tbl, x=reg_tbl.columns[0], y="Revenue", title="Revenue by Region"), use_container_width=True)
+
+    if not biz["monthly_performance"].empty:
+        st.plotly_chart(px.line(biz["monthly_performance"], x="Month", y="Revenue", markers=True, title="Monthly Revenue Trend"), use_container_width=True)
+
+    if not biz["product_performance"].empty:
+        st.subheader("Top 10 Products by Revenue")
+        st.dataframe(biz["product_performance"].head(10), use_container_width=True)
+
+    st.divider()
+    a_col, m_col = st.columns(2)
+    with a_col:
+        st.subheader("ABC Product Segmentation")
+        if not biz["abc_analysis"].empty:
+            st.dataframe(biz["abc_analysis"], use_container_width=True)
+        else:
+            st.info("Upload a dataset with product and revenue columns to see ABC tiers.")
+
+    with m_col:
+        st.subheader("Discount & Margin Leakage Audit")
+        if not biz["margin_leakage"].empty:
+            st.warning(f"Flagged {len(biz['margin_leakage'])} rows with high discounts (>=15%) or sold below cost.")
+            st.dataframe(biz["margin_leakage"], use_container_width=True)
+        else:
+            st.success("No margin leakage or high-discount risks detected.")
+
+with tab4:
+    st.subheader("Ask Gemini AI Business Analyst")
+    ai_calls = st.session_state.get("ai_calls", 0)
+    st.caption(f"Session AI queries used: **{ai_calls} / {MAX_AI_QUERIES_PER_SESSION}**")
+
+    question = st.text_area("Ask a question about your data:", placeholder="Which category and region generate the highest revenue?")
+    if st.button("Ask AI Analyst", type="primary"):
+        api_key = st.secrets.get("GEMINI_API_KEY") if "GEMINI_API_KEY" in st.secrets else os.environ.get("GEMINI_API_KEY")
+        if ai_calls >= MAX_AI_QUERIES_PER_SESSION:
+            st.warning(f"You have reached the session limit of {MAX_AI_QUERIES_PER_SESSION} AI queries.")
+        elif not api_key:
+            st.warning("Add GEMINI_API_KEY in Streamlit Secrets (Settings → Secrets) to enable AI analysis.")
+        elif not question.strip():
+            st.warning("Please enter a question first.")
+        else:
+            from google import genai
+            client = genai.Client(api_key=api_key)
+            context = {
+                "business_kpis": biz["business_kpis"].to_dict(orient="records"),
+                "category_performance": biz["category_performance"].to_dict(orient="records"),
+                "region_performance": biz["region_performance"].to_dict(orient="records"),
+                "monthly_performance": biz["monthly_performance"].to_dict(orient="records"),
+                "qa_report": qa_report.to_dict(orient="records"),
+                "abc_analysis": biz["abc_analysis"].head(15).to_dict(orient="records") if not biz["abc_analysis"].empty else [],
+                "margin_leakage_count": len(biz["margin_leakage"]),
+            }
+            prompt = (
+                "You are an experienced Retail Business Analyst. "
+                f"Analyze these verified analytics results:\n{json.dumps(context, default=str)}\n\n"
+                f"USER QUESTION: {question}\n\n"
+                "Answer using ONLY exact numbers from the supplied data. "
+                "Structure as: Direct Answer, Data Evidence, Business Interpretation, Recommendations."
+            )
+            with st.spinner("Analyzing with Gemini..."):
+                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
+                st.session_state["ai_calls"] = ai_calls + 1
+                st.markdown(resp.text)
+
+    st.divider()
+    st.subheader("Export Reports")
+    d1, d2 = st.columns(2)
+    d1.download_button(
+        "📥 Download Excel Report (.xlsx)",
+        data=make_excel_bytes(raw_df, active_df, profile_df, qa_report, biz),
+        file_name="AI_Data_Analytics_Final_Report.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        use_container_width=True,
+    )
+    d2.download_button(
+        "📄 Download PDF Summary (.pdf)",
+        data=make_pdf_bytes(quality_score, approval, biz),
+        file_name="AI_Data_Analytics_Summary.pdf",
+        mime="application/pdf",
+        use_container_width=True,
+    )
