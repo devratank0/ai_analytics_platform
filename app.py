@@ -290,6 +290,17 @@ def detect_pii_columns(df: pd.DataFrame) -> list:
     return sorted(set(flagged))
 
 
+def redact_pii_records(df: pd.DataFrame, pii_cols: list) -> list:
+    if df.empty:
+        return []
+    if not pii_cols:
+        return df.to_dict(orient="records")
+    pii_set = {c.strip().lower() for c in pii_cols}
+    drop_cols = [c for c in df.columns if str(c).strip().lower() in pii_set]
+    safe_df = df.drop(columns=drop_cols, errors="ignore")
+    return safe_df.to_dict(orient="records")
+
+
 def data_profiling(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({
         "Column": df.columns.astype(str),
@@ -821,7 +832,7 @@ st.markdown(
 )
 
 if pii_cols:
-    st.warning(f"🔒 Potential sensitive/PII columns detected: **{', '.join(pii_cols)}**. Review before sharing or running AI analysis.")
+    st.warning(f"🔒 Potential sensitive/PII columns detected: **{', '.join(pii_cols)}**. They are excluded from AI prompts; review before sharing.")
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "1. Profile & QA",
@@ -959,16 +970,16 @@ with tab4:
             client = genai.Client(api_key=api_key)
             context = {
                 "workspace_mode": app_mode,
-                "business_kpis": biz["business_kpis"].to_dict(orient="records"),
-                "category_performance": biz["category_performance"].to_dict(orient="records"),
-                "region_performance": biz["region_performance"].to_dict(orient="records"),
-                "monthly_performance": biz["monthly_performance"].to_dict(orient="records"),
-                "customer_performance": biz["customer_performance"].to_dict(orient="records"),
-                "qa_report": qa_report.to_dict(orient="records"),
-                "outliers": outliers_df.to_dict(orient="records"),
-                "abc_analysis": biz["abc_analysis"].head(15).to_dict(orient="records") if not biz["abc_analysis"].empty else [],
+                "business_kpis": redact_pii_records(biz["business_kpis"], pii_cols),
+                "category_performance": redact_pii_records(biz["category_performance"], pii_cols),
+                "region_performance": redact_pii_records(biz["region_performance"], pii_cols),
+                "monthly_performance": redact_pii_records(biz["monthly_performance"], pii_cols),
+                "customer_performance": redact_pii_records(biz["customer_performance"], pii_cols),
+                "qa_report": redact_pii_records(qa_report, pii_cols),
+                "outliers": redact_pii_records(outliers_df, pii_cols),
+                "abc_analysis": redact_pii_records(biz["abc_analysis"].head(15), pii_cols) if not biz["abc_analysis"].empty else [],
                 "margin_leakage_count": len(biz["margin_leakage"]),
-                "pii_columns_detected": pii_cols,
+                "pii_columns_redacted": pii_cols,
             }
             prompt = (
                 f"{mode_cfg['persona']} "
