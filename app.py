@@ -18,7 +18,111 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Core Functions (from AI_Data_Analytics_Automation_.ipynb)
+# Subtle UI Styling
+# ---------------------------------------------------------------------------
+st.markdown(
+    """
+    <style>
+    .hero-box {
+        padding: 2rem 2rem 1.5rem 2rem;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+        border: 1px solid #334155;
+        margin-bottom: 1.5rem;
+    }
+    .hero-title {
+        font-size: 2.1rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-bottom: 0.4rem;
+    }
+    .hero-sub {
+        font-size: 1.05rem;
+        color: #CBD5E1;
+        margin-bottom: 0.8rem;
+    }
+    .feature-card {
+        padding: 1.15rem;
+        border-radius: 12px;
+        background-color: #1E293B;
+        border: 1px solid #334155;
+        height: 100%;
+    }
+    .feature-title {
+        font-weight: 700;
+        font-size: 1rem;
+        color: #10B981;
+        margin-bottom: 0.35rem;
+    }
+    .feature-desc {
+        font-size: 0.9rem;
+        color: #CBD5E1;
+    }
+    .privacy-strip {
+        margin-top: 1.5rem;
+        padding: 0.75rem 1rem;
+        border-radius: 8px;
+        background-color: rgba(16, 185, 129, 0.08);
+        border: 1px solid rgba(16, 185, 129, 0.25);
+        color: #A7F3D0;
+        font-size: 0.88rem;
+        text-align: center;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+MAX_AI_QUERIES_PER_SESSION = 10
+
+
+# ---------------------------------------------------------------------------
+# Sample Data & Cached Loaders
+# ---------------------------------------------------------------------------
+@st.cache_data
+def load_sample_data() -> pd.DataFrame:
+    rows = [
+        ("ORD10001", "2025-01-12", "CUST1001", "Central", "Clothing", "Jacket", 5, 3299, 0.00, 1750, "Credit Card"),
+        ("ORD10002", "2025-01-25", "CUST1002", "east", "Clothing", "Jacket", 4, 3299, 0.20, 1750, "Net Banking"),
+        ("ORD10003", "2025-02-04", "CUST1003", "North", "Electronics", "Laptop", 2, 52000, 0.05, 41000, "Credit Card"),
+        ("ORD10004", "2025-02-18", "CUST1004", "South", "Home & Kitchen", "Cookware Set", 4, 2200, 0.20, 1200, "UPI"),
+        ("ORD10005", "2025-03-03", "CUST1005", "West", "Furniture", "Office Chair", 3, 7500, 0.10, 4800, "Debit Card"),
+        ("ORD10006", "2025-03-19", "CUST1006", "Central", "Electronics", "Headphones", 5, 2999, 0.15, 1800, "UPI"),
+        ("ORD10007", "2025-04-08", "CUST1007", "East", "Furniture", "Desk", 2, 12500, 0.00, 8900, "Credit Card"),
+        ("ORD10008", "2025-04-22", "CUST1008", None, "Clothing", "Jeans", 3, 1799, 0.05, 850, "Cash"),
+        ("ORD10009", "2025-05-05", "CUST1009", "North", "Electronics", "Laptop", 1, 52000, 0.10, 41000, "Net Banking"),
+        ("ORD10010", "2025-05-17", "CUST1010", "South", "Home & Kitchen", "Mixer Grinder", 3, 3200, 0.05, 2100, "Debit Card"),
+        ("ORD10011", "2025-06-02", "CUST1011", "west", "Furniture", "Bookshelf", 2, 4800, 0.00, 3100, "UPI"),
+        ("ORD10012", "2025-06-15", "CUST1012", "Central", "Clothing", "T-Shirt", 6, 699, 0.25, 450, None),
+        ("ORD10013", "2025-07-09", "CUST1013", "East", "Electronics", "Keyboard", 5, 1500, 0.00, 800, "Credit Card"),
+        ("ORD10014", "2025-07-21", "CUST1014", "North", "Electronics", "Laptop", 2, 52000, 0.00, 41000, "Credit Card"),
+        ("ORD10015", "2025-08-11", "CUST1015", "South", "Furniture", "Desk", 1, 12500, 0.15, 8900, "UPI"),
+        ("ORD10016", "2025-08-29", "CUST1016", "West", "Home & Kitchen", "Water Bottle", 8, 499, 0.10, 180, "Cash"),
+        ("ORD10017", "2025-09-14", "CUST1017", "Central", "Furniture", "Office Chair", 4, 7500, 0.05, 4800, "Debit Card"),
+        ("ORD10018", "2025-09-27", "CUST1018", "East", "Clothing", "Jacket", 3, 3299, 0.18, 1750, "UPI"),
+        # Intentional exact duplicate row to demonstrate QA & cleaning
+        ("ORD10018", "2025-09-27", "CUST1018", "East", "Clothing", "Jacket", 3, 3299, 0.18, 1750, "UPI"),
+    ]
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "Order_ID", "Order_Date", "Customer_ID", "Region", "Category",
+            "Product", "Quantity", "Unit_Price_INR", "Discount_Pct",
+            "Unit_Cost_INR", "Payment_Mode",
+        ],
+    )
+
+
+@st.cache_data
+def load_uploaded_file(file_bytes: bytes, file_name: str) -> pd.DataFrame:
+    buf = io.BytesIO(file_bytes)
+    if file_name.lower().endswith(".csv"):
+        return pd.read_csv(buf)
+    return pd.read_excel(buf)
+
+
+# ---------------------------------------------------------------------------
+# Core Analytics Functions
 # ---------------------------------------------------------------------------
 def data_profiling(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({
@@ -131,6 +235,7 @@ def detect_outliers(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+@st.cache_data
 def build_business_analytics(df: pd.DataFrame) -> dict:
     df = df.copy()
     column_map = {str(col).strip().lower(): col for col in df.columns}
@@ -151,17 +256,19 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
     discount_col = find_column(["discount_pct", "discount percent", "discount"])
     cost_col = find_column(["unit_cost_inr", "unit cost", "cost per unit"])
 
+    if discount_col:
+        disc_series = pd.to_numeric(df[discount_col], errors="coerce").fillna(0)
+        if disc_series.max() > 1:
+            disc_series = disc_series / 100
+        df["_Discount"] = disc_series.clip(0, 1)
+    else:
+        df["_Discount"] = 0.0
+
     if revenue_col:
         df["_Revenue"] = pd.to_numeric(df[revenue_col], errors="coerce")
     elif quantity_col and price_col:
         gross = pd.to_numeric(df[quantity_col], errors="coerce") * pd.to_numeric(df[price_col], errors="coerce")
-        if discount_col:
-            disc = pd.to_numeric(df[discount_col], errors="coerce").fillna(0)
-            if disc.max() > 1:
-                disc = disc / 100
-            df["_Revenue"] = gross * (1 - disc.clip(0, 1))
-        else:
-            df["_Revenue"] = gross
+        df["_Revenue"] = gross * (1 - df["_Discount"])
     else:
         df["_Revenue"] = np.nan
 
@@ -207,12 +314,44 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
             .sort_values("Month")
         )
 
+    # Margin Leakage Audit
+    margin_leakage = pd.DataFrame()
+    if price_col and cost_col:
+        price_num = pd.to_numeric(df[price_col], errors="coerce")
+        cost_num = pd.to_numeric(df[cost_col], errors="coerce")
+        net_unit_price = price_num * (1 - df["_Discount"])
+        leak_mask = (df["_Discount"] >= 0.15) | (net_unit_price < cost_num)
+        if leak_mask.any():
+            keep_cols = [c for c in [date_col, region_col, category_col, product_col, quantity_col, price_col, discount_col, cost_col] if c]
+            leak_df = df.loc[leak_mask, keep_cols].copy()
+            leak_df["Net_Unit_Price"] = net_unit_price[leak_mask].round(2)
+            leak_df["Risk_Reason"] = np.where(
+                net_unit_price[leak_mask] < cost_num[leak_mask],
+                "Sold Below Cost",
+                "High Discount (>=15%)",
+            )
+            margin_leakage = leak_df.head(50)
+
+    # ABC Product Segmentation
+    product_perf = grouped(product_col)
+    abc_table = pd.DataFrame()
+    if not product_perf.empty and product_perf["Revenue"].sum() > 0:
+        abc_table = product_perf.copy()
+        total_rev = abc_table["Revenue"].sum()
+        abc_table["Revenue_Share_Pct"] = (abc_table["Revenue"] / total_rev * 100).round(2)
+        abc_table["Cumulative_Pct"] = abc_table["Revenue_Share_Pct"].cumsum().round(2)
+        abc_table["ABC_Tier"] = abc_table["Cumulative_Pct"].apply(
+            lambda x: "A (Top 80%)" if x <= 80 else ("B (Next 15%)" if x <= 95 else "C (Last 5%)")
+        )
+
     return {
         "business_kpis": kpis,
         "category_performance": grouped(category_col),
-        "product_performance": grouped(product_col),
+        "product_performance": product_perf,
         "region_performance": grouped(region_col),
         "monthly_performance": monthly,
+        "margin_leakage": margin_leakage,
+        "abc_analysis": abc_table,
     }
 
 
@@ -222,205 +361,3 @@ def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
         raw_df.to_excel(writer, sheet_name="Original Data", index=False)
         cleaned_df.to_excel(writer, sheet_name="Cleaned Data", index=False)
         profile.to_excel(writer, sheet_name="Data Profile", index=False)
-        qa_report.to_excel(writer, sheet_name="QA Report", index=False)
-        biz["business_kpis"].to_excel(writer, sheet_name="Business KPIs", index=False)
-        if not biz["category_performance"].empty:
-            biz["category_performance"].to_excel(writer, sheet_name="By Category", index=False)
-        if not biz["region_performance"].empty:
-            biz["region_performance"].to_excel(writer, sheet_name="By Region", index=False)
-        if not biz["product_performance"].empty:
-            biz["product_performance"].to_excel(writer, sheet_name="By Product", index=False)
-    return buf.getvalue()
-
-
-def make_pdf_bytes(quality_score, approval, biz) -> bytes:
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4)
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph("AI Data Analytics Summary", styles["Title"]),
-        Spacer(1, 14),
-        Paragraph(f"Quality Score: {quality_score}% | Status: {approval}", styles["Heading2"]),
-        Spacer(1, 10),
-    ]
-    rows = [["Metric", "Value"]]
-    for _, r in biz["business_kpis"].iterrows():
-        val = r["Value"]
-        if pd.isna(val):
-            fmt = "N/A"
-        elif "Revenue" in r["Metric"] or "Profit" in r["Metric"]:
-            fmt = f"INR {val:,.2f}"
-        else:
-            fmt = f"{val:,.2f}"
-        rows.append([str(r["Metric"]), fmt])
-    tbl = Table(rows, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("PADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(tbl)
-    doc.build(story)
-    return buf.getvalue()
-
-
-# ---------------------------------------------------------------------------
-# Streamlit UI
-# ---------------------------------------------------------------------------
-st.title("📊 AI-Powered Data Analytics Platform")
-st.caption("Upload a CSV or Excel dataset to profile, clean, validate, analyze, ask Gemini AI, and export Excel/PDF reports.")
-
-with st.sidebar:
-    st.header("1. Upload Dataset")
-    uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
-
-if uploaded_file is None:
-    st.info("👈 Upload a CSV or Excel file from the left sidebar to begin.")
-    st.stop()
-
-file_key = f"{uploaded_file.name}_{uploaded_file.size}"
-if st.session_state.get("file_key") != file_key:
-    if uploaded_file.name.lower().endswith(".csv"):
-        raw_df = pd.read_csv(uploaded_file)
-    else:
-        raw_df = pd.read_excel(uploaded_file)
-    st.session_state["file_key"] = file_key
-    st.session_state["raw_df"] = raw_df
-    st.session_state["active_df"] = clean_dataset(raw_df)[0]
-
-raw_df = st.session_state["raw_df"]
-active_df = st.session_state["active_df"]
-
-profile_df = data_profiling(active_df)
-qa_report = data_quality_engine(active_df)
-quality_score, approval = calculate_quality_score(qa_report)
-outliers_df = detect_outliers(active_df)
-biz = build_business_analytics(active_df)
-
-tab1, tab2, tab3, tab4 = st.tabs([
-    "1. Profile & QA",
-    "2. Review & Clean",
-    "3. Business Dashboard",
-    "4. AI Analyst & Export",
-])
-
-with tab1:
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Rows", f"{len(active_df):,}")
-    c2.metric("Columns", f"{active_df.shape[1]:,}")
-    c3.metric("Quality Score", f"{quality_score}%")
-    c4.metric("QA Status", approval)
-    st.subheader("Column Profile")
-    st.dataframe(profile_df, use_container_width=True)
-    st.subheader("Data Quality Checks")
-    st.dataframe(qa_report, use_container_width=True)
-    if not outliers_df.empty:
-        st.subheader("Outlier Detection (IQR)")
-        st.dataframe(outliers_df, use_container_width=True)
-
-with tab2:
-    st.subheader("Data Cleaning Approval Centre")
-    dup_count = int(raw_df.duplicated().sum())
-    rm_dups = st.checkbox(f"Remove {dup_count} exact duplicate rows", value=True)
-    std_case = st.checkbox("Standardize text casing (Title Case) for categorical columns", value=True)
-    fill_missing = st.checkbox("Fill missing values (median for numeric, mode for text)", value=True)
-
-    if st.button("Apply Approved Cleaning", type="primary"):
-        df_clean, logs = clean_dataset(raw_df, remove_exact_duplicates=rm_dups, standardize_casing=std_case)
-        if fill_missing:
-            for col in df_clean.columns:
-                if df_clean[col].isna().sum() == 0:
-                    continue
-                if pd.api.types.is_numeric_dtype(df_clean[col]):
-                    val = df_clean[col].median()
-                    if pd.notna(val):
-                        df_clean[col] = df_clean[col].fillna(val)
-                        logs.append(f"Filled missing values in '{col}' with median")
-                else:
-                    modes = df_clean[col].mode(dropna=True)
-                    if not modes.empty:
-                        df_clean[col] = df_clean[col].fillna(modes.iloc[0])
-                        logs.append(f"Filled missing values in '{col}' with mode")
-        st.session_state["active_df"] = df_clean
-        st.success("Cleaning applied! Refreshing all tabs.")
-        for item in logs:
-            st.write(f"- {item}")
-        st.rerun()
-
-    st.subheader("Active Dataset Preview")
-    st.dataframe(active_df.head(20), use_container_width=True)
-
-with tab3:
-    st.subheader("Business Performance Dashboard")
-    kpis = biz["business_kpis"]
-    cols = st.columns(len(kpis))
-    for i, (_, row) in enumerate(kpis.iterrows()):
-        val = row["Value"]
-        if pd.isna(val):
-            fmt = "N/A"
-        elif "Revenue" in row["Metric"] or "Profit" in row["Metric"]:
-            fmt = f"₹{val:,.2f}"
-        else:
-            fmt = f"{val:,.2f}"
-        cols[i].metric(row["Metric"], fmt)
-
-    c_left, c_right = st.columns(2)
-    if not biz["category_performance"].empty:
-        cat_tbl = biz["category_performance"]
-        c_left.plotly_chart(px.bar(cat_tbl, x=cat_tbl.columns[0], y="Revenue", title="Revenue by Category"), use_container_width=True)
-    if not biz["region_performance"].empty:
-        reg_tbl = biz["region_performance"]
-        c_right.plotly_chart(px.bar(reg_tbl, x=reg_tbl.columns[0], y="Revenue", title="Revenue by Region"), use_container_width=True)
-
-    if not biz["monthly_performance"].empty:
-        st.plotly_chart(px.line(biz["monthly_performance"], x="Month", y="Revenue", markers=True, title="Monthly Revenue Trend"), use_container_width=True)
-
-    if not biz["product_performance"].empty:
-        st.subheader("Top 10 Products by Revenue")
-        st.dataframe(biz["product_performance"].head(10), use_container_width=True)
-
-with tab4:
-    st.subheader("Ask Gemini AI Business Analyst")
-    question = st.text_area("Ask a question about your data:", placeholder="Which category and region generate the highest revenue?")
-    if st.button("Ask AI Analyst"):
-        api_key = st.secrets.get("GEMINI_API_KEY") if "GEMINI_API_KEY" in st.secrets else os.environ.get("GEMINI_API_KEY")
-        if not api_key:
-            st.warning("Add GEMINI_API_KEY in Streamlit Secrets (Settings → Secrets) to enable AI analysis.")
-        elif not question.strip():
-            st.warning("Please enter a question first.")
-        else:
-            from google import genai
-            client = genai.Client(api_key=api_key)
-            context = {
-                "business_kpis": biz["business_kpis"].to_dict(orient="records"),
-                "category_performance": biz["category_performance"].to_dict(orient="records"),
-                "region_performance": biz["region_performance"].to_dict(orient="records"),
-                "monthly_performance": biz["monthly_performance"].to_dict(orient="records"),
-                "qa_report": qa_report.to_dict(orient="records"),
-            }
-            prompt = (
-                "You are an experienced Retail Business Analyst. "
-                f"Analyze these verified analytics results:\n{json.dumps(context, default=str)}\n\n"
-                f"USER QUESTION: {question}\n\n"
-                "Answer using ONLY exact numbers from the supplied data. "
-                "Structure as: Direct Answer, Data Evidence, Business Interpretation, Recommendations."
-            )
-            with st.spinner("Analyzing with Gemini..."):
-                resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-                st.markdown(resp.text)
-
-    st.divider()
-    st.subheader("Export Reports")
-    d1, d2 = st.columns(2)
-    d1.download_button(
-        "📥 Download Excel Report (.xlsx)",
-        data=make_excel_bytes(raw_df, active_df, profile_df, qa_report, biz),
-        file_name="AI_Data_Analytics_Final_Report.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-    d2.download_button(
-        "📄 Download PDF Summary (.pdf)",
-        data=make_pdf_bytes(quality_score, approval, biz),
-        file_name="AI_Data_Analytics_Summary.pdf",
-        mime="application/pdf",
-    )
