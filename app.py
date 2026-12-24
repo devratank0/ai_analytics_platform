@@ -352,7 +352,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
     if revenue_col:
         df["_Revenue"] = pd.to_numeric(df[revenue_col], errors="coerce")
     elif quantity_col and price_col:
-        gross = pd.to_numeric(df[price_col], errors="coerce")
+        gross = pd.to_numeric(df[quantity_col], errors="coerce") * pd.to_numeric(df[price_col], errors="coerce")
         df["_Revenue"] = gross * (1 - df["_Discount"])
     else:
         df["_Revenue"] = np.nan
@@ -436,7 +436,6 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
         "margin_leakage": margin_leakage,
         "abc_analysis": abc_table,
     }
-
 
 def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz) -> bytes:
     buf = io.BytesIO()
@@ -559,7 +558,7 @@ if st.session_state.get("raw_df") is None:
 
     cta1, cta2 = st.columns([1, 2])
     with cta1:
-        if st.button("🚀 Launch Sample Retail Dataset", type="primary", use_container_width=True):
+        if st.button("🚀 Launch Sample Dataset", type="primary", use_container_width=True):
             sample_df = load_sample_data()
             st.session_state["file_key"] = "sample_retail_dataset"
             st.session_state["raw_df"] = sample_df
