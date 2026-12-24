@@ -162,6 +162,39 @@ st.markdown(
 
 MAX_AI_QUERIES_PER_SESSION = 10
 
+MODE_CONFIG = {
+    "Explore": {
+        "subtitle": "Quick discovery — inspect raw shapes, distributions, and correlations before cleaning.",
+        "clean_defaults": {"rm_dups": False, "std_case": False, "fill_missing": False},
+        "persona": "You are a friendly Data Explorer. Highlight surprising patterns, distributions, and relationships in plain English.",
+        "presets": [
+            "What are the most interesting patterns and distributions in this table?",
+            "Which columns have the widest spread or highest counts?",
+            "What should I inspect next before cleaning this dataset?",
+        ],
+    },
+    "Analyze": {
+        "subtitle": "QA & statistical rigor — audit nulls, duplicates, IQR outliers, and data-entry risks.",
+        "clean_defaults": {"rm_dups": True, "std_case": True, "fill_missing": False},
+        "persona": "You are a skeptical QA & Statistical Auditor. Flag missingness, duplicates, outliers, and schema risks before trusting metrics.",
+        "presets": [
+            "Audit data quality issues, missingness, duplicates, and IQR outliers.",
+            "Which columns could bias downstream models or reports?",
+            "Is this dataset ready for sign-off or what must be fixed first?",
+        ],
+    },
+    "Business": {
+        "subtitle": "Executive decisions — track INR revenue, profit, ABC tiers, customers, and margin leakage.",
+        "clean_defaults": {"rm_dups": True, "std_case": True, "fill_missing": True},
+        "persona": "You are an experienced Retail Strategy Analyst. Focus on INR revenue, profit, top customers/products, discount leakage, and ROI actions.",
+        "presets": [
+            "Who is the best customer and which products drive the most revenue?",
+            "Where is discount or margin leakage hurting profitability?",
+            "Give 3 concrete actions to grow revenue and protect margins.",
+        ],
+    },
+}
+
 
 # ---------------------------------------------------------------------------
 # Sample Data & Cached Loaders
@@ -199,7 +232,6 @@ def load_sample_data(mode: str = "Business") -> pd.DataFrame:
         ]
         return pd.DataFrame(rows, columns=["Record_ID", "Subject", "Score", "Attendance_Pct", "Study_Hours", "Group"])
 
-    # Default: Business (Retail Sales)
     rows = [
         ("ORD10001", "2025-01-12", "CUST1001", "Central", "Clothing", "Jacket", 5, 3299, 0.00, 1750, "Credit Card"),
         ("ORD10002", "2025-01-25", "CUST1002", "east", "Clothing", "Jacket", 4, 3299, 0.20, 1750, "Net Banking"),
@@ -381,6 +413,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
         return None
 
     date_col = find_column(["date", "order_date", "order date", "transaction date"])
+    customer_col = find_column(["customer_id", "customer id", "client_id", "account_id"])
     category_col = find_column(["category", "product category", "product_category"])
     product_col = find_column(["product", "product name", "item"])
     region_col = find_column(["region", "location", "city"])
@@ -424,8 +457,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
             ["Average Order Quantity", pd.to_numeric(df[quantity_col], errors="coerce").mean() if quantity_col else np.nan],
         ], columns=["Metric", "Value"])
     else:
-        num_cols = df.select_dtypes(include=np.number).columns.tolist()
-        num_cols = [c for c in num_cols if not c.startswith("_")]
+        num_cols = [c for c in df.select_dtypes(include=np.number).columns if not c.startswith("_")]
         kpi_rows = [
             ["Total Records", len(df)],
             ["Total Columns", len([c for c in df.columns if not c.startswith("_")])],
@@ -494,6 +526,7 @@ def build_business_analytics(df: pd.DataFrame) -> dict:
     return {
         "has_retail_schema": has_retail_schema,
         "business_kpis": kpis,
+        "customer_performance": grouped(customer_col).head(15),
         "category_performance": grouped(category_col),
         "product_performance": product_perf,
         "region_performance": grouped(region_col),
@@ -517,6 +550,8 @@ def make_excel_bytes(raw_df, cleaned_df, profile, qa_report, biz, cleaning_log=N
             biz["region_performance"].to_excel(writer, sheet_name="By Region", index=False)
         if not biz["product_performance"].empty:
             biz["product_performance"].to_excel(writer, sheet_name="By Product", index=False)
+        if not biz["customer_performance"].empty:
+            biz["customer_performance"].to_excel(writer, sheet_name="By Customer", index=False)
         if not biz["abc_analysis"].empty:
             biz["abc_analysis"].to_excel(writer, sheet_name="ABC Analysis", index=False)
         if not biz["margin_leakage"].empty:
@@ -556,7 +591,7 @@ def make_pdf_bytes(quality_score, approval, biz) -> bytes:
     story.append(Spacer(1, 24))
     story.append(
         Paragraph(
-            "Generated with AI Data Analytics Platform — analyze your own CSV/Excel free.",
+            "Generated with AI Data Analytics Platform - analyze your own CSV/Excel free.",
             styles["Italic"],
         )
     )
@@ -576,6 +611,72 @@ def style_chart(fig):
     return fig
 
 
+def render_kpi_row(biz):
+    kpis = biz["business_kpis"]
+    cols = st.columns(len(kpis))
+    for i, (_, row) in enumerate(kpis.iterrows()):
+        val = row["Value"]
+        if pd.isna(val):
+            fmt = "N/A"
+        elif "Revenue" in row["Metric"] or "Profit" in row["Metric"]:
+            fmt = f"₹{val:,.2f}"
+        else:
+            fmt = f"{val:,.2f}"
+        cols[i].metric(row["Metric"], fmt)
+
+
+def render_retail_charts(biz):
+    c_left, c_right = st.columns(2)
+    if not biz["category_performance"].empty:
+        cat_tbl = biz["category_performance"]
+        fig_cat = style_chart(
+            px.bar(cat_tbl, x=cat_tbl.columns[0], y="Revenue", title="Revenue by Category", color_discrete_sequence=["#10B981"])
+        )
+        c_left.plotly_chart(fig_cat, width="stretch")
+    if not biz["region_performance"].empty:
+        reg_tbl = biz["region_performance"]
+        fig_reg = style_chart(
+            px.bar(reg_tbl, x=reg_tbl.columns[0], y="Revenue", title="Revenue by Region", color_discrete_sequence=["#38BDF8"])
+        )
+        c_right.plotly_chart(fig_reg, width="stretch")
+
+    if not biz["monthly_performance"].empty:
+        fig_month = style_chart(
+            px.line(biz["monthly_performance"], x="Month", y="Revenue", markers=True, title="Monthly Revenue Trend", color_discrete_sequence=["#10B981"])
+        )
+        st.plotly_chart(fig_month, width="stretch")
+
+    if not biz["product_performance"].empty:
+        st.subheader("Top 10 Products by Revenue")
+        st.dataframe(biz["product_performance"].head(10), width="stretch")
+
+
+def render_adaptive_charts(active_df):
+    num_cols = active_df.select_dtypes(include=np.number).columns.tolist()
+    cat_cols = active_df.select_dtypes(include=["object", "string", "category"]).columns.tolist()
+    if num_cols:
+        st.subheader("Numeric Summary")
+        st.dataframe(active_df[num_cols].describe().T.round(2), width="stretch")
+    c_left, c_right = st.columns(2)
+    if num_cols:
+        fig_hist = style_chart(
+            px.histogram(active_df, x=num_cols[0], title=f"Distribution of {num_cols[0]}", color_discrete_sequence=["#10B981"])
+        )
+        c_left.plotly_chart(fig_hist, width="stretch")
+    if cat_cols:
+        top_counts = active_df[cat_cols[0]].fillna("Missing").astype(str).value_counts().head(10).reset_index()
+        top_counts.columns = [cat_cols[0], "Count"]
+        fig_bar = style_chart(
+            px.bar(top_counts, x=cat_cols[0], y="Count", title=f"Top {cat_cols[0]} Values", color_discrete_sequence=["#38BDF8"])
+        )
+        c_right.plotly_chart(fig_bar, width="stretch")
+    if len(num_cols) >= 2:
+        fig_corr = style_chart(
+            px.imshow(active_df[num_cols].corr().round(2), text_auto=True, title="Correlation Matrix", aspect="auto")
+        )
+        st.plotly_chart(fig_corr, width="stretch")
+
+
 # ---------------------------------------------------------------------------
 # Sidebar
 # ---------------------------------------------------------------------------
@@ -589,11 +690,17 @@ with st.sidebar:
         index=2,
         horizontal=True,
     )
+    st.caption(MODE_CONFIG[app_mode]["subtitle"])
     st.session_state["app_mode"] = app_mode
     uploaded_file = st.file_uploader("Upload CSV or Excel", type=["csv", "xlsx", "xls"])
     if st.button(f"Load {app_mode} Sample", width="stretch", type="primary"):
         sample_df = load_sample_data(app_mode)
-        cleaned_sample, init_log = clean_dataset(sample_df)
+        defaults = MODE_CONFIG[app_mode]["clean_defaults"]
+        cleaned_sample, init_log = clean_dataset(
+            sample_df,
+            remove_exact_duplicates=defaults["rm_dups"],
+            standardize_casing=defaults["std_case"],
+        )
         st.session_state["file_key"] = f"sample_{app_mode.lower()}"
         st.session_state["raw_df"] = sample_df
         st.session_state["active_df"] = cleaned_sample
@@ -611,7 +718,12 @@ if uploaded_file is not None:
     file_key = f"{uploaded_file.name}_{uploaded_file.size}"
     if st.session_state.get("file_key") != file_key:
         raw_df = load_uploaded_file(uploaded_file.getvalue(), uploaded_file.name)
-        cleaned_up, init_log = clean_dataset(raw_df)
+        defaults = MODE_CONFIG[app_mode]["clean_defaults"]
+        cleaned_up, init_log = clean_dataset(
+            raw_df,
+            remove_exact_duplicates=defaults["rm_dups"],
+            standardize_casing=defaults["std_case"],
+        )
         st.session_state["file_key"] = file_key
         st.session_state["raw_df"] = raw_df
         st.session_state["active_df"] = cleaned_up
@@ -639,7 +751,12 @@ if st.session_state.get("raw_df") is None:
     with cta1:
         if st.button(f"Launch {app_mode} Sample", type="primary", width="stretch"):
             sample_df = load_sample_data(app_mode)
-            cleaned_sample, init_log = clean_dataset(sample_df)
+            defaults = MODE_CONFIG[app_mode]["clean_defaults"]
+            cleaned_sample, init_log = clean_dataset(
+                sample_df,
+                remove_exact_duplicates=defaults["rm_dups"],
+                standardize_casing=defaults["std_case"],
+            )
             st.session_state["file_key"] = f"sample_{app_mode.lower()}"
             st.session_state["raw_df"] = sample_df
             st.session_state["active_df"] = cleaned_sample
@@ -680,6 +797,7 @@ if st.session_state.get("raw_df") is None:
 raw_df = st.session_state["raw_df"]
 active_df = st.session_state["active_df"]
 cleaning_log = st.session_state.get("cleaning_log", [])
+mode_cfg = MODE_CONFIG[app_mode]
 
 profile_df = data_profiling(active_df)
 qa_report = data_quality_engine(active_df)
@@ -689,6 +807,7 @@ pii_cols = detect_pii_columns(active_df)
 biz = build_business_analytics(active_df)
 
 st.markdown(f"## 📊 AI Data Analytics Platform · `{app_mode}`")
+st.caption(mode_cfg["subtitle"])
 st.markdown(
     """
     <div class="step-strip">
@@ -727,10 +846,11 @@ with tab1:
 
 with tab2:
     st.subheader("Data Cleaning Approval Centre")
+    defaults = mode_cfg["clean_defaults"]
     dup_count = int(raw_df.duplicated().sum())
-    rm_dups = st.checkbox(f"Remove {dup_count} exact duplicate rows", value=True)
-    std_case = st.checkbox("Standardize text casing (Title Case) for categorical columns", value=True)
-    fill_missing = st.checkbox("Fill missing values (median for numeric, mode for text)", value=True)
+    rm_dups = st.checkbox(f"Remove {dup_count} exact duplicate rows", value=defaults["rm_dups"], key=f"rm_dups_{app_mode}")
+    std_case = st.checkbox("Standardize text casing (Title Case) for categorical columns", value=defaults["std_case"], key=f"std_case_{app_mode}")
+    fill_missing = st.checkbox("Fill missing values (median for numeric, mode for text)", value=defaults["fill_missing"], key=f"fill_missing_{app_mode}")
 
     btn_col1, btn_col2 = st.columns([1, 3])
     with btn_col1:
@@ -770,107 +890,60 @@ with tab2:
 
 with tab3:
     st.subheader("Insights Dashboard")
-    kpis = biz["business_kpis"]
-    cols = st.columns(len(kpis))
-    for i, (_, row) in enumerate(kpis.iterrows()):
-        val = row["Value"]
-        if pd.isna(val):
-            fmt = "N/A"
-        elif "Revenue" in row["Metric"] or "Profit" in row["Metric"]:
-            fmt = f"₹{val:,.2f}"
+    if app_mode == "Explore":
+        render_adaptive_charts(active_df)
+        if biz["has_retail_schema"]:
+            st.divider()
+            render_kpi_row(biz)
+    elif app_mode == "Analyze":
+        if approval != "APPROVED":
+            st.warning(f"QA Gate: **{approval}** ({quality_score}% score). Resolve missing cells, duplicates, or outliers before relying on KPIs.")
         else:
-            fmt = f"{val:,.2f}"
-        cols[i].metric(row["Metric"], fmt)
-
-    st.write("")
-    if biz["has_retail_schema"]:
-        c_left, c_right = st.columns(2)
-        if not biz["category_performance"].empty:
-            cat_tbl = biz["category_performance"]
-            fig_cat = style_chart(
-                px.bar(
-                    cat_tbl,
-                    x=cat_tbl.columns[0],
-                    y="Revenue",
-                    title="Revenue by Category",
-                    color_discrete_sequence=["#10B981"],
-                )
-            )
-            c_left.plotly_chart(fig_cat, width="stretch")
-        if not biz["region_performance"].empty:
-            reg_tbl = biz["region_performance"]
-            fig_reg = style_chart(
-                px.bar(
-                    reg_tbl,
-                    x=reg_tbl.columns[0],
-                    y="Revenue",
-                    title="Revenue by Region",
-                    color_discrete_sequence=["#38BDF8"],
-                )
-            )
-            c_right.plotly_chart(fig_reg, width="stretch")
-
-        if not biz["monthly_performance"].empty:
-            fig_month = style_chart(
-                px.line(
-                    biz["monthly_performance"],
-                    x="Month",
-                    y="Revenue",
-                    markers=True,
-                    title="Monthly Revenue Trend",
-                    color_discrete_sequence=["#10B981"],
-                )
-            )
-            st.plotly_chart(fig_month, width="stretch")
-
-        if not biz["product_performance"].empty:
-            st.subheader("Top 10 Products by Revenue")
-            st.dataframe(biz["product_performance"].head(10), width="stretch")
-
-        st.divider()
-        a_col, m_col = st.columns(2)
-        with a_col:
-            st.subheader("ABC Product Segmentation")
-            if not biz["abc_analysis"].empty:
-                st.dataframe(biz["abc_analysis"], width="stretch")
-            else:
-                st.info("Upload a dataset with product and revenue columns to see ABC tiers.")
-
-        with m_col:
-            st.subheader("Discount & Margin Leakage Audit")
-            if not biz["margin_leakage"].empty:
-                st.warning(f"Flagged {len(biz['margin_leakage'])} rows with high discounts (>=15%) or sold below cost.")
-                st.dataframe(biz["margin_leakage"], width="stretch")
-            else:
-                st.success("No margin leakage or high-discount risks detected.")
+            st.success(f"QA Gate: **{approval}** ({quality_score}% score).")
+        if not outliers_df.empty:
+            st.subheader("IQR Outlier Summary")
+            st.dataframe(outliers_df, width="stretch")
+        render_adaptive_charts(active_df)
     else:
-        st.info("General schema detected — displaying adaptive summary statistics and top distributions.")
-        num_cols = active_df.select_dtypes(include=np.number).columns.tolist()
-        cat_cols = active_df.select_dtypes(include=["object", "string", "category"]).columns.tolist()
-        if num_cols:
-            st.subheader("Numeric Summary")
-            st.dataframe(active_df[num_cols].describe().T.round(2), width="stretch")
-        c_left, c_right = st.columns(2)
-        if num_cols:
-            fig_hist = style_chart(
-                px.histogram(active_df, x=num_cols[0], title=f"Distribution of {num_cols[0]}", color_discrete_sequence=["#10B981"])
-            )
-            c_left.plotly_chart(fig_hist, width="stretch")
-        if cat_cols:
-            top_counts = active_df[cat_cols[0]].fillna("Missing").astype(str).value_counts().head(10).reset_index()
-            top_counts.columns = [cat_cols[0], "Count"]
-            fig_bar = style_chart(
-                px.bar(top_counts, x=cat_cols[0], y="Count", title=f"Top {cat_cols[0]} Values", color_discrete_sequence=["#38BDF8"])
-            )
-            c_right.plotly_chart(fig_bar, width="stretch")
+        render_kpi_row(biz)
+        st.write("")
+        if biz["has_retail_schema"]:
+            render_retail_charts(biz)
+            st.divider()
+            a_col, m_col = st.columns(2)
+            with a_col:
+                st.subheader("ABC Product Segmentation")
+                if not biz["abc_analysis"].empty:
+                    st.dataframe(biz["abc_analysis"], width="stretch")
+                else:
+                    st.info("Upload a dataset with product and revenue columns to see ABC tiers.")
+            with m_col:
+                st.subheader("Discount & Margin Leakage Audit")
+                if not biz["margin_leakage"].empty:
+                    st.warning(f"Flagged {len(biz['margin_leakage'])} rows with high discounts (>=15%) or sold below cost.")
+                    st.dataframe(biz["margin_leakage"], width="stretch")
+                else:
+                    st.success("No margin leakage or high-discount risks detected.")
+            if not biz["customer_performance"].empty:
+                st.subheader("Top Customers by Revenue")
+                st.dataframe(biz["customer_performance"], width="stretch")
+        else:
+            st.info("General schema detected — displaying adaptive summary statistics and top distributions.")
+            render_adaptive_charts(active_df)
 
 with tab4:
     st.subheader("Ask AI Data Analyst")
+    counter_slot = st.empty()
     ai_calls = st.session_state.get("ai_calls", 0)
-    st.caption(f"Session AI queries used: **{ai_calls} / {MAX_AI_QUERIES_PER_SESSION}**")
+    counter_slot.caption(f"Session AI queries used: **{ai_calls} / {MAX_AI_QUERIES_PER_SESSION}**")
+
+    presets = mode_cfg["presets"]
+    preset_choice = st.selectbox("Suggested questions for this workspace:", ["Custom question..."] + presets)
+    default_q = "" if preset_choice == "Custom question..." else preset_choice
 
     question = st.text_area(
         "Ask a question about your data:",
+        value=default_q,
         placeholder="Summarize the key findings and anomalies in this dataset.",
     )
     if st.button("Ask AI Analyst", type="primary"):
@@ -890,22 +963,28 @@ with tab4:
                 "category_performance": biz["category_performance"].to_dict(orient="records"),
                 "region_performance": biz["region_performance"].to_dict(orient="records"),
                 "monthly_performance": biz["monthly_performance"].to_dict(orient="records"),
+                "customer_performance": biz["customer_performance"].to_dict(orient="records"),
                 "qa_report": qa_report.to_dict(orient="records"),
+                "outliers": outliers_df.to_dict(orient="records"),
                 "abc_analysis": biz["abc_analysis"].head(15).to_dict(orient="records") if not biz["abc_analysis"].empty else [],
                 "margin_leakage_count": len(biz["margin_leakage"]),
                 "pii_columns_detected": pii_cols,
             }
             prompt = (
-                "You are an experienced Data Analyst. "
+                f"{mode_cfg['persona']} "
                 f"Analyze these verified analytics results:\n{json.dumps(context, default=str)}\n\n"
                 f"USER QUESTION: {question}\n\n"
-                "Answer using ONLY exact numbers from the supplied data. "
-                "Do not invent missing values. "
-                "Structure as: Direct Answer, Data Evidence, Interpretation, Recommendations."
+                "Rules:\n"
+                "1. Always format monetary values in INR (₹), never USD ($).\n"
+                "2. Answer using ONLY exact numbers from the supplied data.\n"
+                "3. Do not invent missing values.\n"
+                "4. Structure as: Direct Answer, Data Evidence, Interpretation, Recommendations."
             )
             with st.spinner("Analyzing your data..."):
                 resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-                st.session_state["ai_calls"] = ai_calls + 1
+                ai_calls += 1
+                st.session_state["ai_calls"] = ai_calls
+                counter_slot.caption(f"Session AI queries used: **{ai_calls} / {MAX_AI_QUERIES_PER_SESSION}**")
                 st.markdown(resp.text)
 
     st.divider()
