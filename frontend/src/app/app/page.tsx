@@ -134,6 +134,49 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function parsePromptSections(preview: string): { title: string; body: string }[] {
+  const lines = preview.split("\n");
+  const sections: { title: string; body: string }[] = [];
+  let currentTitle = "Grounded Context";
+  let buffer: string[] = [];
+
+  for (const line of lines) {
+    const headerMatch =
+      line.match(/^#{1,3}\s+(.+)$/) || line.match(/^([A-Z][A-Z\s_]{2,}):\s*$/);
+    if (headerMatch) {
+      if (buffer.join("\n").trim()) {
+        sections.push({ title: currentTitle, body: buffer.join("\n").trim() });
+      }
+      currentTitle = headerMatch[1].trim();
+      buffer = [];
+    } else {
+      buffer.push(line);
+    }
+  }
+  if (buffer.join("\n").trim()) {
+    sections.push({ title: currentTitle, body: buffer.join("\n").trim() });
+  }
+  return sections.length > 0 ? sections : [{ title: "Prompt Preview", body: preview }];
+}
+
+function EvidenceCard({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#101D35]">
+          {title}
+        </h3>
+        <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700">
+          VERIFIED
+        </span>
+      </div>
+      <pre className="mt-2.5 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-700">
+        {body}
+      </pre>
+    </div>
+  );
+}
+
 export default function WorkspacePage() {
   const [mode, setMode] = useState<WorkspaceMode>("business");
   const [section, setSection] = useState<NavSection>("overview");
@@ -150,6 +193,7 @@ export default function WorkspacePage() {
   const [question, setQuestion] = useState("What drives the most revenue and profit?");
   const [aiResult, setAiResult] = useState<AIPromptResponse | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const [exporting, setExporting] = useState<"excel" | "pdf" | null>(null);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
@@ -247,8 +291,8 @@ export default function WorkspacePage() {
     <div className="flex min-h-screen flex-col bg-[#F1F5F9] text-slate-900">
       {/* Top Header */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#101D35] text-xs font-bold text-white">
               VA
             </span>
@@ -597,14 +641,44 @@ export default function WorkspacePage() {
               )}
 
               {section === "ai" && (
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,29,53,0.04)]">
-                  <h2 className="text-sm font-semibold text-[#101D35]">
-                    PII-Redacted AI Prompt Preview
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Ask a question grounded strictly in your verified FastAPI calculations.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,29,53,0.04)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-semibold text-[#101D35]">
+                        AI Analyst · Grounded Prompt & Evidence
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Questions are paired with deterministic KPIs and PII-redacted context from FastAPI.
+                      </p>
+                    </div>
+                    {aiResult && (
+                      <StatusBadge
+                        status={
+                          aiResult.pii_redacted.length > 0
+                            ? `${aiResult.pii_redacted.length} PII Redacted`
+                            : "0 PII Flags"
+                        }
+                      />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {business.business_kpis.slice(0, 4).map((kpi) => (
+                      <div
+                        key={kpi.Metric}
+                        className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5"
+                      >
+                        <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                          {kpi.Metric}
+                        </p>
+                        <p className="mt-1 text-sm font-bold tabular-nums text-[#101D35]">
+                          {formatValue(kpi.Metric, kpi.Value)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
                     {SUGGESTED_QUESTIONS.map((sq) => (
                       <button
                         key={sq}
@@ -615,7 +689,8 @@ export default function WorkspacePage() {
                       </button>
                     ))}
                   </div>
-                  <div className="mt-3 flex gap-2">
+
+                  <div className="flex gap-2">
                     <input
                       value={question}
                       onChange={(e) => setQuestion(e.target.value)}
@@ -630,19 +705,40 @@ export default function WorkspacePage() {
                       {aiLoading ? "Building…" : "Build Prompt"}
                     </button>
                   </div>
+
                   {aiResult && (
-                    <div className="mt-4 space-y-2">
-                      <p className="text-xs text-slate-500">
-                        Redacted PII columns:{" "}
-                        <span className="font-semibold text-slate-700">
-                          {aiResult.pii_redacted.length > 0
-                            ? aiResult.pii_redacted.join(", ")
-                            : "None detected"}
+                    <div className="space-y-3 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <span>
+                          Redacted PII columns:{" "}
+                          <strong className="text-slate-700">
+                            {aiResult.pii_redacted.length > 0
+                              ? aiResult.pii_redacted.join(", ")
+                              : "None detected"}
+                          </strong>
                         </span>
-                      </p>
-                      <pre className="max-h-96 overflow-auto rounded-lg bg-[#101D35] p-4 text-xs leading-relaxed text-slate-100">
-                        {aiResult.prompt_preview}
-                      </pre>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(aiResult.prompt_preview);
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 1800);
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 transition hover:bg-slate-50"
+                        >
+                          {copied ? "Copied" : "Copy Prompt"}
+                        </button>
+                      </div>
+
+                      <div className="grid gap-3">
+                        {parsePromptSections(aiResult.prompt_preview).map((sec, idx) => (
+                          <EvidenceCard
+                            key={`${sec.title}-${idx}`}
+                            title={sec.title}
+                            body={sec.body}
+                          />
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
