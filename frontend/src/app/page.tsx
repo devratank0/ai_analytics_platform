@@ -54,7 +54,7 @@ export default function HomePage() {
             Your Data. Your Questions. Verified Answers.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-            Upload CSV or Excel files, verify data quality, review PII-redacted AI context, and export reports while keeping your existing analytics workspace intact.
+            Upload CSV or Excel files, verify data quality, review PII-redacted AI context, and export clean Excel and PDF reports in minutes.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
