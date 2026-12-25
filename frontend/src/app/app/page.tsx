@@ -114,7 +114,10 @@ const SUGGESTED_QUESTIONS = [
 function formatValue(metric: string, value: number | null): string {
   if (value === null || Number.isNaN(value)) return "N/A";
   if (metric.includes("Revenue") || metric.includes("Profit")) {
-    return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+    return `₹${value.toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
   }
   return value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
