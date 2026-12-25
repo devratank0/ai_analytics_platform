@@ -13,13 +13,17 @@ const SITE_URL = "https://ai-analytics-platform-theta.vercel.app";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Verified Analytics Intelligence — Your Data. Your Questions. Verified Answers.",
+    default:
+      "Verified Analytics Intelligence — Your Data. Your Questions. Verified Answers.",
     template: "%s | Verified Analytics Intelligence",
   },
   description:
     "Upload CSV or Excel datasets, run deterministic Python profiling and QA checks, review PII-redacted AI context, and export verified Excel & PDF reports.",
   alternates: {
     canonical: "/",
+  },
+  verification: {
+    google: "eW4H9e8kxi_ttb9rNRjuIBTh3ctR-dre9ww7KVndHfU",
   },
   openGraph: {
     title: "Verified Analytics Intelligence",
@@ -32,8 +36,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Verified Analytics Intelligence",
-    description:
-      "Your Data. Your Questions. Verified Answers.",
+    description: "Your Data. Your Questions. Verified Answers.",
   },
 };
 
@@ -44,7 +47,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="font-sans antialiased bg-[#F1F5F9] text-slate-900">
+      <body className="bg-[#F1F5F9] font-sans text-slate-900 antialiased">
         {children}
       </body>
     </html>
