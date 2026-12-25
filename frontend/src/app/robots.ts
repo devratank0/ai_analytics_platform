@@ -1,11 +1,16 @@
 import type { MetadataRoute } from "next";
 
+const SITE_URL = "https://ai-analytics-platform-theta.vercel.app";
+
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-    },
-    sitemap: "https://verified-analytics.example.com/sitemap.xml",
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: ["/app", "/api/"],
+      },
+    ],
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }
