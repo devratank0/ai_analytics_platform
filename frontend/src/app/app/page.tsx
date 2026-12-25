@@ -417,9 +417,20 @@ export default function WorkspacePage() {
                   Your Data. Your Questions. Verified Answers.
                 </p>
               </div>
-              {cleanResult && (
-                <StatusBadge status={`${cleanResult.quality_score}% · ${cleanResult.qa_status}`} />
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#101D35] transition hover:bg-slate-50 lg:hidden">
+                  <span>Replace Dataset</span>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileChange}
+                    className="sr-only"
+                  />
+                </label>
+                {cleanResult && (
+                  <StatusBadge status={`${cleanResult.quality_score}% · ${cleanResult.qa_status}`} />
+                )}
+              </div>
             </div>
           )}
 
