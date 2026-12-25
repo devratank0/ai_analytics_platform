@@ -1,19 +1,26 @@
 import type { MetadataRoute } from "next";
 
+const SITE_URL = "https://ai-analytics-platform-theta.vercel.app";
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://verified-analytics.example.com";
-  return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/app`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
+  const routes = [
+    "",
+    "/features",
+    "/ai-data-analyst",
+    "/data-cleaning",
+    "/business-intelligence",
+    "/use-cases",
+    "/pricing",
+    "/about",
+    "/contact",
+    "/privacy",
+    "/terms",
   ];
+
+  return routes.map((route) => ({
+    url: `${SITE_URL}${route}`,
+    lastModified: new Date(),
+    changeFrequency: route === "" ? "weekly" : "monthly",
+    priority: route === "" ? 1.0 : 0.8,
+  }));
 }
