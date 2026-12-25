@@ -159,7 +159,22 @@ function parsePromptSections(preview: string): { title: string; body: string }[]
   return sections.length > 0 ? sections : [{ title: "Prompt Preview", body: preview }];
 }
 
+function formatEvidenceBody(body: string): string {
+  const jsonStart = body.indexOf("{");
+  if (jsonStart === -1) return body;
+  const prefix = body.slice(0, jsonStart).trim();
+  const rawJson = body.slice(jsonStart).trim();
+  try {
+    const parsed = JSON.parse(rawJson);
+    const pretty = JSON.stringify(parsed, null, 2);
+    return prefix ? `${prefix}\n\n${pretty}` : pretty;
+  } catch {
+    return body;
+  }
+}
+
 function EvidenceCard({ title, body }: { title: string; body: string }) {
+  const formatted = formatEvidenceBody(body);
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
       <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
@@ -170,8 +185,8 @@ function EvidenceCard({ title, body }: { title: string; body: string }) {
           VERIFIED
         </span>
       </div>
-      <pre className="mt-2.5 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-700">
-        {body}
+      <pre className="mt-2.5 max-h-80 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-700">
+        {formatted}
       </pre>
     </div>
   );
@@ -393,7 +408,7 @@ export default function WorkspacePage() {
         {/* Center Workspace */}
         <main className="min-w-0 p-4 sm:p-6">
           {file && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-2 pt-0.5">
               <div>
                 <h1 className="text-lg font-semibold tracking-tight text-[#101D35]">
                   {sectionTitle}
@@ -662,13 +677,13 @@ export default function WorkspacePage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                     {business.business_kpis.slice(0, 4).map((kpi) => (
                       <div
                         key={kpi.Metric}
                         className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5"
                       >
-                        <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        <p className="text-[10px] font-semibold uppercase leading-snug tracking-wider text-slate-500">
                           {kpi.Metric}
                         </p>
                         <p className="mt-1 text-sm font-bold tabular-nums text-[#101D35]">
