@@ -2,26 +2,38 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+const SITE_URL = "https://ai-analytics-platform-theta.vercel.app";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://verified-analytics.example.com"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Verified Analytics Intelligence — Your Data. Your Questions. Verified Answers.",
     template: "%s | Verified Analytics Intelligence",
   },
   description:
-    "Turn raw CSV and Excel spreadsheets into clean, validated, and actionable insights. Deterministic Python analytics, automated data quality gates, PII-redacted AI explanations, and Excel/PDF reports.",
+    "Upload CSV or Excel datasets, run deterministic Python profiling and QA checks, review PII-redacted AI context, and export verified Excel & PDF reports.",
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     title: "Verified Analytics Intelligence",
     description:
-      "Upload your data. Verify its quality. Understand what it means. Make better decisions.",
+      "Your Data. Your Questions. Verified Answers. Deterministic analytics with grounded AI context.",
+    url: SITE_URL,
+    siteName: "Verified Analytics Intelligence",
     type: "website",
-    locale: "en_IN",
   },
-  robots: {
-    index: true,
-    follow: true,
+  twitter: {
+    card: "summary_large_image",
+    title: "Verified Analytics Intelligence",
+    description:
+      "Your Data. Your Questions. Verified Answers.",
   },
 };
 
@@ -31,8 +43,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} antialiased`}>{children}</body>
+    <html lang="en" className={inter.variable}>
+      <body className="font-sans antialiased bg-[#F1F5F9] text-slate-900">
+        {children}
+      </body>
     </html>
   );
 }
