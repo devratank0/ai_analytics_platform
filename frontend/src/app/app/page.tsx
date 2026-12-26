@@ -837,7 +837,6 @@ export default function WorkspacePage() {
         {contextOpen && (
   <ContextDrawer
     open={contextOpen}
-    profile={profile}
     cleanResult={cleanResult}
     totalMissing={totalMissing}
   />
