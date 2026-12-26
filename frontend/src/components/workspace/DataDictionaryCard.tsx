@@ -7,6 +7,26 @@ interface DataDictionaryCardProps {
   profile: ProfileResponse;
 }
 
+type ProfileRow = ProfileResponse["profile"][number] & {
+  Data_Type?: string;
+  Dtype?: string;
+  dtype?: string;
+  Sample_Values?: unknown[];
+};
+
+function getColumnDtype(col: ProfileRow): string {
+  return col.Data_Type ?? col.Dtype ?? col.dtype ?? "unknown";
+}
+
+function getColumnSamples(col: ProfileRow): string {
+  if (!Array.isArray(col.Sample_Values) || col.Sample_Values.length === 0) {
+    return "-";
+  }
+  return col.Sample_Values.slice(0, 3)
+    .map((v: unknown) => (v === null || v === undefined ? "NaN" : String(v)))
+    .join(", ");
+}
+
 export function DataDictionaryCard({ profile }: DataDictionaryCardProps) {
   const [query, setQuery] = useState("");
   const [onlyIssues, setOnlyIssues] = useState(false);
@@ -18,14 +38,12 @@ export function DataDictionaryCard({ profile }: DataDictionaryCardProps) {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return profile.profile.filter((col) => {
+    return (profile.profile as ProfileRow[]).filter((col) => {
       const isPii = piiSet.has(col.Column.toLowerCase());
       if (onlyIssues && col.Missing_Count === 0 && !isPii) return false;
       if (!q) return true;
-      return (
-        col.Column.toLowerCase().includes(q) ||
-        col.Dtype.toLowerCase().includes(q)
-      );
+      const dtype = getColumnDtype(col).toLowerCase();
+      return col.Column.toLowerCase().includes(q) || dtype.includes(q);
     });
   }, [profile.profile, piiSet, query, onlyIssues]);
 
@@ -74,13 +92,8 @@ export function DataDictionaryCard({ profile }: DataDictionaryCardProps) {
           <tbody className="divide-y divide-slate-100">
             {rows.map((col) => {
               const isPii = piiSet.has(col.Column.toLowerCase());
-              const samples = Array.isArray(col.Sample_Values)
-                ? col.Sample_Values.slice(0, 3)
-                    .map((v) =>
-                      v === null || v === undefined ? "NaN" : String(v)
-                    )
-                    .join(", ")
-                : "-";
+              const dtype = getColumnDtype(col);
+              const samples = getColumnSamples(col);
 
               return (
                 <tr key={col.Column} className="hover:bg-slate-50/70">
@@ -88,7 +101,7 @@ export function DataDictionaryCard({ profile }: DataDictionaryCardProps) {
                     {col.Column}
                   </td>
                   <td className="py-2.5 pr-4 font-mono text-xs text-slate-600">
-                    {col.Dtype}
+                    {dtype}
                   </td>
                   <td className="py-2.5 pr-4 text-right tabular-nums text-slate-700">
                     {col.Missing_Count}
