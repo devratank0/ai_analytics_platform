@@ -836,10 +836,33 @@ export default function WorkspacePage() {
         {/* Right Context Panel */}
         {contextOpen && (
   <ContextDrawer
-    open={contextOpen}
-    cleanResult={cleanResult}
-    totalMissing={totalMissing}
-  />
+  open={contextOpen}
+  onClose={() => setContextOpen(false)}
+  datasetName={file?.name}
+  rowCount={profile?.rows}
+  columnCount={profile?.columns}
+>
+  <dl className="space-y-2.5 text-sm">
+    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+      <dt className="text-[11px] text-slate-500">Quality Score</dt>
+      <dd className="text-sm font-bold tabular-nums text-[#14B8A6]">
+        {cleanResult ? `${cleanResult.quality_score}%` : "-"}
+      </dd>
+    </div>
+    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+      <dt className="text-[11px] text-slate-500">Raw Missing Values</dt>
+      <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[#101D35]">
+        {totalMissing}
+      </dd>
+    </div>
+    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+      <dt className="text-[11px] text-slate-500">PII Columns Flagged</dt>
+      <dd className="mt-0.5 text-xs font-medium text-slate-700">
+        {profile?.pii_columns.length ? profile.pii_columns.join(", ") : "None detected"}
+      </dd>
+    </div>
+  </dl>
+</ContextDrawer>
 )}
 </div>
     </div>
