@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { analyticsApi } from "@/lib/api";
 import type {
   AIPromptResponse,
@@ -12,17 +13,6 @@ import type {
 import { CleaningDiffCard } from "@/components/workspace/CleaningDiffCard";
 import { ContextDrawer } from "@/components/workspace/ContextDrawer";
 import { DataDictionaryCard } from "@/components/workspace/DataDictionaryCard";
-import { EvidenceCard, parsePromptSections } from "@/components/workspace/EvidenceCard";
-import { KpiCard } from "@/components/workspace/KpiCard";
-import { SectionHeader } from "@/components/workspace/SectionHeader";
-import { StatusBadge } from "@/components/workspace/StatusBadge";
-import {
-  formatValue,
-  NAV_GROUPS,
-  SUGGESTED_QUESTIONS,
-  type NavSection,
-} from "@/components/workspace/tokens";
-import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { WorkspaceSidebar } from "@/components/workspace/WorkspaceSidebar";
 
 type NavSection =
@@ -847,7 +837,6 @@ export default function WorkspacePage() {
         {contextOpen && (
   <ContextDrawer
     open={contextOpen}
-    fileName={file?.name}
     profile={profile}
     cleanResult={cleanResult}
     totalMissing={totalMissing}
