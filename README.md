@@ -1,3 +1,5 @@
+Copyright © 2026 Devratan Kumar. All rights reserved. This repository is publicly viewable strictly for portfolio and evaluation purposes. Commercial use, redistribution, or repackaging requires written permission.
+
 # AI-Powered Data Analytics Automation Platform
 
 🚀 **Live Web App:** [Launch AI Data Analytics Platform](https://aianalyticsplatform-epopkespzpqzqrstmpzv32.streamlit.app/)
